@@ -23,8 +23,8 @@ struct DialogListView: View {
 
     var body: some View {
         Page(
-            title: "Talk with \(model.settings.companionName)",
-            lead: "Dialogs are short on purpose, about \(model.settings.turnBudget) exchanges: one focus, one technique, one thing to try before next time."
+            title: tr("Talk with %@", "\(model.settings.companionName)"),
+            lead: tr("Dialogs are short on purpose, about %@ exchanges: one focus, one technique, one thing to try before next time.", "\(model.settings.turnBudget)")
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 Rule()
@@ -32,8 +32,8 @@ struct DialogListView: View {
                     Button { model.startDialog(kind) } label: {
                         HStack(spacing: 14) {
                             Image(systemName: kind.symbol).font(.system(size: 15)).foregroundStyle(Tone.magenta).frame(width: 24)
-                            Text(kind.title).font(.medium(15)).foregroundStyle(Tone.ink).frame(width: 220, alignment: .leading)
-                            Text(kind.blurb).font(.text(13)).foregroundStyle(Tone.soft).lineLimit(1)
+                            Text(tr(kind.title)).font(.medium(15)).foregroundStyle(Tone.ink).frame(width: 220, alignment: .leading)
+                            Text(tr(kind.blurb)).font(.text(13)).foregroundStyle(Tone.soft).lineLimit(1)
                             Spacer(minLength: 0)
                         }
                         .padding(.vertical, 10)
@@ -48,15 +48,15 @@ struct DialogListView: View {
             let past = model.dialogs.filter { !$0.messages.isEmpty }.reversed()
             if !past.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    Heading(text: "Earlier dialogs", trailing: "\(past.count)").padding(.bottom, 10)
+                    Heading(text: tr("Earlier dialogs"), trailing: "\(past.count)").padding(.bottom, 10)
                     Rule()
                     ForEach(Array(past)) { dialog in
                         Button { model.openDialogID = dialog.id } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 14) {
                                 Text(dialog.startedAt.shortDay).font(.text(13)).foregroundStyle(Tone.soft).frame(width: 60, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(dialog.title).font(.medium(14)).foregroundStyle(Tone.ink).lineLimit(1)
-                                    Text((DialogKind(rawValue: dialog.kind)?.title ?? dialog.kind) + (dialog.isClosed ? "" : ", still open"))
+                                    Text(dialog.displayTitle).font(.medium(14)).foregroundStyle(Tone.ink).lineLimit(1)
+                                    Text(tr(DialogKind(rawValue: dialog.kind)?.title ?? dialog.kind) + (dialog.isClosed ? "" : tr(", still open")))
                                         .font(.text(12)).foregroundStyle(Tone.soft)
                                 }
                                 Spacer(minLength: 0)
@@ -66,7 +66,7 @@ struct DialogListView: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button("Delete Dialog", role: .destructive) { model.deleteDialog(dialog) }
+                            Button(tr("Delete Dialog"), role: .destructive) { model.deleteDialog(dialog) }
                         }
                         Rule()
                     }
@@ -93,7 +93,7 @@ struct ConversationView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         if visible.isEmpty, !model.busy, !dialog.isClosed {
-                            Text(kind == .free ? "Say what is on your mind. A sentence is enough to start." : kind.blurb)
+                            Text(kind == .free ? tr("Say what is on your mind. A sentence is enough to start.") : tr(kind.blurb))
                                 .font(.display(18)).foregroundStyle(Tone.soft)
                         }
                         ForEach(visible) { message in
@@ -104,10 +104,10 @@ struct ConversationView: View {
                         }
                         if let error = model.chatError {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("No reply came back. \(error)").font(.text(13)).foregroundStyle(Tone.red).textSelection(.enabled)
-                                Text("Your message is saved. Check the model address in Settings, then try again.")
+                                Text(tr("No reply came back. %@", "\(error)")).font(.text(13)).foregroundStyle(Tone.red).textSelection(.enabled)
+                                Text(tr("Your message is saved. Check the model address in Settings, then try again."))
                                     .font(.text(13)).foregroundStyle(Tone.soft)
-                                Button("Try again") { model.retry() }.buttonStyle(ChartButton())
+                                Button(tr("Try again")) { model.retry() }.buttonStyle(ChartButton())
                             }
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -131,11 +131,11 @@ struct ConversationView: View {
     private var header: some View {
         HStack(spacing: 14) {
             Button { model.openDialogID = nil } label: {
-                Label("All dialogs", systemImage: "chevron.left")
+                Label(tr("All dialogs"), systemImage: "chevron.left")
             }
             .buttonStyle(QuietButton())
             .disabled(model.busy)
-            Text(kind.title).font(.display(20)).foregroundStyle(Tone.ink)
+            Text(tr(kind.title)).font(.display(20)).foregroundStyle(Tone.ink)
             Spacer()
             if !dialog.isClosed {
                 // One dot per available exchange; filled ones are used.
@@ -144,8 +144,8 @@ struct ConversationView: View {
                         Circle().fill(index < dialog.userTurns ? Tone.ink : Tone.ink.opacity(0.18)).frame(width: 6, height: 6)
                     }
                 }
-                .accessibilityLabel("\(dialog.userTurns) of \(model.settings.turnBudget) exchanges used")
-                Button("Wrap up") { model.wrapUp() }
+                .accessibilityLabel(tr("%@ of %@ exchanges used", "\(dialog.userTurns)", "\(model.settings.turnBudget)"))
+                Button(tr("Wrap up")) { model.wrapUp() }
                     .buttonStyle(ChartButton())
                     .disabled(model.busy)
             }
@@ -160,23 +160,23 @@ struct ConversationView: View {
         @Bindable var model = model
         if dialog.isClosed {
             HStack {
-                Text("Closed \(dialog.closedAt?.dayAndTime ?? ""). The transcript stays as it is.")
+                Text(tr("Closed %@. The transcript stays as it is.", "\(dialog.closedAt?.dayAndTime ?? "")"))
                     .font(.text(13)).foregroundStyle(Tone.soft)
                 Spacer()
                 if let due = model.experimentReminders[dialog.id] {
-                    Text("In Reminders for \(due.dayAndTime)").font(.text(13)).foregroundStyle(Tone.glass)
+                    Text(tr("In Reminders for %@", "\(due.dayAndTime)")).font(.text(13)).foregroundStyle(Tone.glass)
                 } else if model.settings.remindersEnabled, model.reminderAccess == .authorized, dialog.messages.contains(where: { $0.role == .assistant }) {
-                    Button("Remind me tomorrow") { model.remindExperiment(dialog) }
+                    Button(tr("Remind me tomorrow")) { model.remindExperiment(dialog) }
                         .buttonStyle(ChartButton())
-                        .help("Puts the closing message in Apple Reminders for tomorrow")
+                        .help(tr("Puts the closing message in Apple Reminders for tomorrow"))
                 }
-                Button("Start a new dialog") { model.openDialogID = nil }.buttonStyle(ChartButton(prominent: true))
+                Button(tr("Start a new dialog")) { model.openDialogID = nil }.buttonStyle(ChartButton(prominent: true))
             }
             .padding(.horizontal, 44)
             .padding(.vertical, 14)
         } else {
             HStack(alignment: .bottom, spacing: 10) {
-                TextField("Write to \(model.settings.companionName)", text: $model.draft, axis: .vertical)
+                TextField(tr("Write to %@", "\(model.settings.companionName)"), text: $model.draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.text(15))
                     .lineLimit(1...6)
@@ -185,7 +185,7 @@ struct ConversationView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
                     .background(Tone.shallows.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
-                Button("Send") { model.send() }
+                Button(tr("Send")) { model.send() }
                     .buttonStyle(ChartButton(prominent: true))
                     .disabled(model.busy || model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .keyboardShortcut(.return, modifiers: .command)
@@ -227,8 +227,8 @@ struct MessageView: View {
         let written = message.memoryOps.filter { $0.action == .write }.map(\.key)
         let deleted = message.memoryOps.filter { $0.action == .delete }.map(\.key)
         var parts: [String] = []
-        if !written.isEmpty { parts.append("updated notes: " + Array(Set(written)).sorted().joined(separator: ", ")) }
-        if !deleted.isEmpty { parts.append("removed: " + Array(Set(deleted)).sorted().joined(separator: ", ")) }
+        if !written.isEmpty { parts.append(tr("updated notes: ") + Array(Set(written)).sorted().joined(separator: ", ")) }
+        if !deleted.isEmpty { parts.append(tr("removed: ") + Array(Set(deleted)).sorted().joined(separator: ", ")) }
         return parts.joined(separator: "; ")
     }
 }
@@ -247,7 +247,7 @@ struct StreamingView: View {
             if text.isEmpty || activity != nil {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text(activity ?? "thinking it over").font(.text(13)).foregroundStyle(Tone.soft)
+                    Text(activity ?? tr("thinking it over")).font(.text(13)).foregroundStyle(Tone.soft)
                 }
             }
         }

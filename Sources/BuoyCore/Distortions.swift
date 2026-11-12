@@ -186,6 +186,7 @@ public enum SpotQuiz {
     ]
 
     /// Deterministic for a given seed so a day's quiz is stable across launches.
+    /// The round is written in the interface language; the topic stays an id.
     public static func make(count: Int = 5, seed: UInt64, preferring topics: [String] = []) -> [KnowledgeItem] {
         var rng = SplitMix(seed: seed)
         var pool = bank.shuffled(using: &rng)
@@ -199,12 +200,12 @@ public enum SpotQuiz {
         return picked.shuffled(using: &rng).enumerated().map { index, item in
             let distractors = Distortions.all
                 .filter { $0.id != item.answer && !item.alsoFits.contains($0.id) }
-                .shuffled(using: &rng).prefix(3).map(\.name)
-            let correct = Distortions.byID(item.answer)!.name
+                .shuffled(using: &rng).prefix(3).map { tr($0.name) }
+            let correct = tr(Distortions.byID(item.answer)!.name)
             let options = (distractors + [correct]).shuffled(using: &rng)
             return KnowledgeItem(
-                id: "spot-\(index)", prompt: item.thought, options: options,
-                correctIndex: options.firstIndex(of: correct)!, explanation: item.why, topic: item.answer)
+                id: "spot-\(index)", prompt: tr(item.thought), options: options,
+                correctIndex: options.firstIndex(of: correct)!, explanation: tr(item.why), topic: item.answer)
         }
     }
 

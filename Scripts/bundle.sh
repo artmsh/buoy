@@ -12,6 +12,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Buoy" "$APP/Contents/MacOS/Buoy"
 cp packaging/Info.plist "$APP/Contents/Info.plist"
+# Per-language bundle strings (the Reminders permission text); the presence of
+# uk.lproj is also what lets macOS draw its own menus in Ukrainian.
+cp -R packaging/en.lproj packaging/uk.lproj "$APP/Contents/Resources/"
 
 # Build number = commit count; the commit itself goes in BuoyCommit, which the
 # Settings screen shows so you can tell which build is installed.

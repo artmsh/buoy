@@ -23,11 +23,11 @@ struct LibraryView: View {
                     HStack(spacing: 14) {
                         Image(systemName: "lungs").foregroundStyle(Tone.magenta).frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Slow breathing").font(.medium(15)).foregroundStyle(Tone.ink)
-                            Text("Two minutes with a longer out-breath, for when the body is ahead of the mind").font(.text(13)).foregroundStyle(Tone.soft)
+                            Text(tr("Slow breathing")).font(.medium(15)).foregroundStyle(Tone.ink)
+                            Text(tr("Two minutes with a longer out-breath, for when the body is ahead of the mind")).font(.text(13)).foregroundStyle(Tone.soft)
                         }
                         Spacer()
-                        Button("Start") { model.sheet = .breathing }.buttonStyle(ChartButton())
+                        Button(tr("Start")) { model.sheet = .breathing }.buttonStyle(ChartButton())
                     }
                     .padding(.vertical, 11)
                     Rule()
@@ -36,13 +36,13 @@ struct LibraryView: View {
 
             if !history.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    Heading(text: "History").padding(.bottom, 10)
+                    Heading(text: tr("History")).padding(.bottom, 10)
                     Rule()
                     ForEach(Array(history)) { record in
                         Button { model.sheet = .record(record) } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 14) {
                                 Text(record.at.shortDay).font(.text(13)).foregroundStyle(Tone.soft).frame(width: 60, alignment: .leading)
-                                Text(Catalog.form(record.form)?.title ?? record.form).font(.medium(14)).foregroundStyle(Tone.ink).frame(width: 170, alignment: .leading)
+                                Text(tr(Catalog.form(record.form)?.title ?? record.form)).font(.medium(14)).foregroundStyle(Tone.ink).frame(width: 170, alignment: .leading)
                                 Text(RecordText.brief(record)).font(.text(13)).foregroundStyle(Tone.soft).lineLimit(1)
                                 Spacer(minLength: 0)
                             }
@@ -67,12 +67,12 @@ struct FormRow: View {
         HStack(spacing: 14) {
             Image(systemName: form.symbol).foregroundStyle(Tone.magenta).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(form.title).font(.medium(15)).foregroundStyle(Tone.ink)
-                Text(form.subtitle).font(.text(13)).foregroundStyle(Tone.soft)
+                Text(tr(form.title)).font(.medium(15)).foregroundStyle(Tone.ink)
+                Text(tr(form.subtitle)).font(.text(13)).foregroundStyle(Tone.soft)
             }
             Spacer()
             Text(status(last)).font(.text(12)).foregroundStyle(Tone.soft)
-            Button(form.id == "intake" && last != nil ? "Redo" : "Start") {
+            Button(form.id == "intake" && last != nil ? tr("Redo") : tr("Start")) {
                 // Redoing the intake starts from the previous answers.
                 let prefill = form.id == "intake" ? last.map { Record(id: IDs.make(model.now), form: $0.form, at: model.now, answers: $0.answers) } : nil
                 model.sheet = .form(form, editing: prefill)
@@ -83,11 +83,11 @@ struct FormRow: View {
     }
 
     private func status(_ last: Record?) -> String {
-        guard let last else { return "not yet taken" }
+        guard let last else { return tr("not yet taken") }
         let when = last.at.relativeDay(to: model.now)
-        guard let cadence = form.cadenceDays, cadence > 1 else { return "last: \(when)" }
+        guard let cadence = form.cadenceDays, cadence > 1 else { return tr("last: %@", when) }
         let due = model.now.timeIntervalSince(last.at) >= Double(cadence) * 86_400
-        return due ? "due, last \(when)" : "last: \(when)"
+        return due ? tr("due, last %@", when) : tr("last: %@", when)
     }
 }
 
@@ -99,22 +99,22 @@ struct LearnView: View {
 
     var body: some View {
         Page(
-            title: "Learn",
-            lead: "Ten habits of thought account for most of the pain that thinking adds to events. Knowing their names is half of catching them."
+            title: tr("Learn"),
+            lead: tr("Ten habits of thought account for most of the pain that thinking adds to events. Knowing their names is half of catching them.")
         ) {
             HStack(spacing: 10) {
-                Button("Spot the distortion, 5 questions") { model.startSpotQuiz() }.buttonStyle(ChartButton(prominent: true))
-                Button(model.quizBusy ? "\(model.settings.companionName) is writing…" : "Ask \(model.settings.companionName) for a fresh quiz") { model.requestGeneratedQuiz() }
+                Button(tr("Spot the distortion, 5 questions")) { model.startSpotQuiz() }.buttonStyle(ChartButton(prominent: true))
+                Button(model.quizBusy ? tr("%@ is writing…", "\(model.settings.companionName)") : tr("Ask %@ for a fresh quiz", "\(model.settings.companionName)")) { model.requestGeneratedQuiz() }
                     .buttonStyle(ChartButton())
                     .disabled(model.quizBusy)
                 if model.quizBusy { ProgressView().controlSize(.small) }
             }
             if let error = model.quizError {
-                Text("The quiz did not arrive. \(error)").font(.text(13)).foregroundStyle(Tone.red)
+                Text(tr("The quiz did not arrive. %@", "\(error)")).font(.text(13)).foregroundStyle(Tone.red)
             }
 
             VStack(alignment: .leading, spacing: 0) {
-                Heading(text: "Field guide").padding(.bottom, 10)
+                Heading(text: tr("Field guide")).padding(.bottom, 10)
                 Rule()
                 ForEach(Distortions.all) { distortion in
                     DistortionRow(distortion: distortion, open: expanded == distortion.id) {
@@ -137,8 +137,8 @@ struct DistortionRow: View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(distortion.name).font(.medium(15)).foregroundStyle(Tone.ink).frame(width: 240, alignment: .leading)
-                    Text(distortion.definition).font(.text(13)).foregroundStyle(Tone.soft).lineLimit(open ? nil : 1)
+                    Text(tr(distortion.name)).font(.medium(15)).foregroundStyle(Tone.ink).frame(width: 240, alignment: .leading)
+                    Text(tr(distortion.definition)).font(.text(13)).foregroundStyle(Tone.soft).lineLimit(open ? nil : 1)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 10)).foregroundStyle(Tone.soft)
@@ -148,9 +148,9 @@ struct DistortionRow: View {
             .buttonStyle(.plain)
             if open {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(distortion.example).font(.display(16)).foregroundStyle(Tone.ink)
-                    Text(distortion.antidote).font(.text(14)).foregroundStyle(Tone.ink).lineSpacing(3)
-                    Button("Learn this with \(model.settings.companionName)") { model.startDialog(.learn, seed: distortion.name) }
+                    Text(tr(distortion.example)).font(.display(16)).foregroundStyle(Tone.ink)
+                    Text(tr(distortion.antidote)).font(.text(14)).foregroundStyle(Tone.ink).lineSpacing(3)
+                    Button(tr("Learn this with %@", "\(model.settings.companionName)")) { model.startDialog(.learn, seed: distortion.name) }
                         .buttonStyle(ChartButton())
                 }
                 .padding(.leading, 252)
@@ -171,9 +171,9 @@ struct KnowledgeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.display(24)).foregroundStyle(Tone.ink)
+                Text(tr(title)).font(.display(24)).foregroundStyle(Tone.ink)
                 Spacer()
-                if outcome == nil { Text("\(index + 1) of \(items.count)").font(.text(13)).foregroundStyle(Tone.soft) }
+                if outcome == nil { Text(tr("%@ of %@", "\(index + 1)", "\(items.count)")).font(.text(13)).foregroundStyle(Tone.soft) }
             }
             if let outcome {
                 summary(outcome)
@@ -210,14 +210,14 @@ struct KnowledgeSheet: View {
             }
         }
         if answered {
-            Text((picked[index] == item.correctIndex ? "Yes. " : "Not quite. ") + item.explanation)
+            Text((picked[index] == item.correctIndex ? tr("Yes. ") : tr("Not quite. ")) + item.explanation)
                 .font(.text(14)).foregroundStyle(Tone.ink).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
         }
         Spacer(minLength: 0)
         HStack {
-            Button("Close") { model.sheet = nil }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+            Button(tr("Close")) { model.sheet = nil }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
             Spacer()
-            Button(index + 1 == items.count ? "Finish" : "Next") {
+            Button(index + 1 == items.count ? tr("Finish") : tr("Next")) {
                 if index + 1 == items.count {
                     outcome = model.saveKnowledge(title: title, items: items, picked: picked)
                 } else {
@@ -240,21 +240,21 @@ struct KnowledgeSheet: View {
         let correct = Int(outcome.record.score ?? 0)
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(correct)").font(.serif(48)).foregroundStyle(Tone.ink)
-            Text("of \(items.count) right").font(.text(15)).foregroundStyle(Tone.soft)
+            Text(tr("of %@ right", "\(items.count)")).font(.text(15)).foregroundStyle(Tone.soft)
         }
-        let missed = zip(items, picked).filter { $0.correctIndex != $1 }.compactMap { Distortions.byID($0.0.topic)?.name }
+        let missed = zip(items, picked).filter { $0.correctIndex != $1 }.compactMap { Distortions.byID($0.0.topic).map { tr($0.name) } }
         if !missed.isEmpty {
-            Text("Worth another look: \(Array(Set(missed)).sorted().joined(separator: ", ")). They will come up more often in the next rounds.")
+            Text(tr("Worth another look: %@. They will come up more often in the next rounds.", "\(Array(Set(missed)).sorted().joined(separator: ", "))"))
                 .font(.text(14)).foregroundStyle(Tone.ink).lineSpacing(3)
         } else {
-            Text("A clean round. Next step: catch one of these in your own thinking today and write it down.")
+            Text(tr("A clean round. Next step: catch one of these in your own thinking today and write it down."))
                 .font(.text(14)).foregroundStyle(Tone.ink).lineSpacing(3)
         }
         CaughtView(caught: outcome.caught)
         Spacer(minLength: 0)
         HStack {
             Spacer()
-            Button("Done") { model.sheet = nil }.buttonStyle(ChartButton(prominent: true)).keyboardShortcut(.defaultAction)
+            Button(tr("Done")) { model.sheet = nil }.buttonStyle(ChartButton(prominent: true)).keyboardShortcut(.defaultAction)
         }
     }
 }
@@ -277,7 +277,7 @@ struct BreathingSheet: View {
             let fraction = breathingIn ? phase / inhale : 1 - (phase - inhale) / exhale
             let done = elapsed >= total
             VStack(spacing: 22) {
-                Text(done ? "Done" : (breathingIn ? "Breathe in" : "Breathe out")).font(.display(26)).foregroundStyle(Tone.ink)
+                Text(done ? tr("Done") : (breathingIn ? tr("Breathe in") : tr("Breathe out"))).font(.display(26)).foregroundStyle(Tone.ink)
                 ZStack {
                     Circle().strokeBorder(Tone.rule, lineWidth: 1).frame(width: 220, height: 220)
                     Circle().fill(Tone.deeps)
@@ -287,9 +287,9 @@ struct BreathingSheet: View {
                     }
                 }
                 .frame(height: 230)
-                Text(done ? "Twelve slow breaths. Notice what changed, if anything." : "\(Int(total - elapsed)) seconds left")
+                Text(done ? tr("Twelve slow breaths. Notice what changed, if anything.") : tr("%@ seconds left", "\(Int(total - elapsed))"))
                     .font(.text(13)).foregroundStyle(Tone.soft)
-                Button(done ? "Log it" : "Stop") {
+                Button(done ? tr("Log it") : tr("Stop")) {
                     let cycles = Int(elapsed / (inhale + exhale))
                     if cycles > 0 { model.logBreathing(cycles: cycles) }
                     model.sheet = nil
@@ -309,19 +309,19 @@ struct CrisisSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Urgent help").font(.display(26)).foregroundStyle(Tone.ink)
-            Text(model.settings.crisisText).font(.text(15)).foregroundStyle(Tone.ink).lineSpacing(5).textSelection(.enabled)
+            Text(tr("Urgent help")).font(.display(26)).foregroundStyle(Tone.ink)
+            Text(model.settings.crisisTextShown).font(.text(15)).foregroundStyle(Tone.ink).lineSpacing(5).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Buoy and \(model.settings.companionName) are practice tools. They cannot call anyone or check on you.")
+            Text(tr("Buoy and %@ are practice tools. They cannot call anyone or check on you.", "\(model.settings.companionName)"))
                 .font(.text(13)).foregroundStyle(Tone.soft)
             HStack {
-                Button("Edit this text") {
+                Button(tr("Edit this text")) {
                     model.sheet = nil
                     model.screen = .settings
                 }
                 .buttonStyle(QuietButton())
                 Spacer()
-                Button("Close") { model.sheet = nil }.buttonStyle(ChartButton(prominent: true)).keyboardShortcut(.cancelAction)
+                Button(tr("Close")) { model.sheet = nil }.buttonStyle(ChartButton(prominent: true)).keyboardShortcut(.cancelAction)
             }
         }
         .padding(28)

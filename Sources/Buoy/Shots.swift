@@ -2,8 +2,8 @@ import AppKit
 import BuoyCore
 import SwiftUI
 
-/// `Buoy --shots <dir>` renders every screen to PNG from demo data in a
-/// throwaway store, without showing a window or touching the real data.
+/// `Buoy --shots <dir> [--lang uk]` renders every screen to PNG from demo data
+/// in a throwaway store, without showing a window or touching the real data.
 @MainActor
 enum Shots {
     static func run(into dir: URL) -> Never {
@@ -22,6 +22,10 @@ enum Shots {
                 let suffix = dark ? "-dark" : ""
                 let model = AppModel(store: store)
                 model.frozenNow = now
+                if let index = CommandLine.arguments.firstIndex(of: "--lang"), index + 1 < CommandLine.arguments.count {
+                    model.settings.language = CommandLine.arguments[index + 1]
+                    L10n.current = L10n.resolve(model.settings.language)
+                }
 
                 func shot(_ name: String, sheet: Bool = false, size: CGSize = CGSize(width: 1120, height: 760), _ prepare: () -> Void = {}) {
                     prepare()
@@ -217,6 +221,43 @@ enum SelfTest {
         await model.remindersSettled()
         let left = await fake.specs
         try check(left[ReminderPlanner.dailyID] == nil && left.count == 2, "switching off removes the daily reminder only")
+
+        try await language(model, store, fake)
+    }
+
+    /// Step 8: the interface language switches, what is stored does not, and
+    /// the model keeps reading English labels.
+    static func language(_ model: AppModel, _ store: DataStore, _ fake: FakeReminders) async throws {
+        print("8. Ukrainian interface")
+        model.setReminders(true)
+        await model.remindersSettled()
+        model.setLanguage("uk")
+        await model.remindersSettled()
+        try check(L10n.current == .uk && model.plan.contains { $0.title == "Зробити замір" }, "the plan is in Ukrainian")
+        try check(await fake.specs[ReminderPlanner.dailyID]?.title == "Buoy: сьогоднішня практика", "the reminder already in Reminders is reworded")
+        model.save(Catalog.checkin, answers: ["mood": .number(6), "energy": .number(5), "anxiety": .number(3), "emotions": .choices(["hopeful"])], editing: nil)
+        // The result sheet holds the record just written; the store re-read proves what is on disk.
+        guard case .result(let shown, _)? = model.sheet else { throw Failure(description: "no result sheet") }
+        let saved = try store.records.all().first { $0.id == shown.id }
+        try check(saved?.answers["emotions"]?.choices == ["hopeful"], "tags are stored in English")
+        try check(saved.map { RecordText.brief($0).contains("надія") } == true, "and shown in Ukrainian")
+        model.sheet = nil
+        model.startDialog(.evening)
+        try await idle(model) { model.busy }
+        let dialog = try requireDialog(model)
+        try check(dialog.title == DialogKind.evening.title && dialog.displayTitle == "Вечірній огляд", "dialog title stored in English, shown in Ukrainian")
+        let context = ContextBuilder.context(dialog: dialog, dialogs: model.dialogs, records: model.records, notes: model.notes, settings: model.settings, closing: false)
+        try check(context.contains("## Interface language") && context.contains("Ukrainian"), "the model is told the interface language")
+        try check(context.contains("mood 6") && !context.contains("настрій 6"), "the model still reads English labels")
+        let opening = dialog.messages.last?.text ?? ""
+        print("   Sol: \(opening)")
+        if !CommandLine.arguments.contains("--offline") {
+            try check(opening.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }, "the companion opens in Ukrainian")
+        }
+        model.setLanguage("en")
+        model.setReminders(false)
+        await model.remindersSettled()
+        try check(model.plan.contains { $0.title == "Check in" }, "and back to English")
     }
 
     static func requireClosed(_ model: AppModel) throws -> Dialog {

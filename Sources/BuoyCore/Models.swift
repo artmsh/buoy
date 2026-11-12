@@ -152,6 +152,14 @@ public struct Settings: Codable, Sendable, Equatable {
     public var remindersEnabled = false
     public var reminderHour = 20
     public var reminderMinute = 0
+    /// Interface language: "system", "en" or "uk".
+    public var language = "system"
+
+    /// The built-in text is shown in the interface language; text the person
+    /// wrote is shown as written.
+    public var crisisTextShown: String {
+        crisisText == Settings.defaultCrisisText ? tr(Settings.defaultCrisisText) : crisisText
+    }
 
     public static let defaultCrisisText = """
         If you might act on thoughts of harming yourself, or you are in danger right now, call your local emergency number (112 in Ukraine and across the EU).
@@ -177,6 +185,7 @@ public struct Settings: Codable, Sendable, Equatable {
         remindersEnabled = try c.decodeIfPresent(Bool.self, forKey: .remindersEnabled) ?? d.remindersEnabled
         reminderHour = try c.decodeIfPresent(Int.self, forKey: .reminderHour) ?? d.reminderHour
         reminderMinute = try c.decodeIfPresent(Int.self, forKey: .reminderMinute) ?? d.reminderMinute
+        language = try c.decodeIfPresent(String.self, forKey: .language) ?? d.language
     }
 
     public var modelName: String { model.split(separator: ":").first.map(String.init) ?? model }

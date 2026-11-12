@@ -120,13 +120,13 @@ public enum RecordText {
         switch answer {
         case .number(let n):
             if case .scale(let options)? = field?.kind, let option = options.first(where: { $0.value == n }) {
-                return "\(option.label) (\(number(n)))"
+                return "\(tr(option.label)) (\(number(n)))"
             }
             return number(n)
         case .text(let s):
             return s.trimmingCharacters(in: .whitespacesAndNewlines)
         case .choices(let a):
-            return a.joined(separator: ", ")
+            return a.map { tr($0) }.joined(separator: ", ")
         case .rows(let rows):
             var subfields: [Field] = []
             if case .rows(let fields, _)? = field?.kind { subfields = fields }
@@ -135,26 +135,36 @@ public enum RecordText {
                 let parts = ordered.compactMap { key -> String? in
                     guard let v = row[key] else { return nil }
                     let sub = subfields.first { $0.id == key }
-                    return "\(sub?.label ?? key): \(value(v, field: sub))"
+                    return "\(sub.map { tr($0.label) } ?? key): \(value(v, field: sub))"
                 }
                 return "\n  \(index + 1). " + parts.joined(separator: "; ")
             }.joined()
         }
     }
 
-    /// Multi-line rendering of one record.
+    /// The band of a record in the interface language. Bands are stored in
+    /// English; a quiz stores "3 of 5".
+    public static func band(_ record: Record) -> String? {
+        guard let band = record.band else { return nil }
+        let parts = band.components(separatedBy: " of ")
+        if parts.count == 2, Int(parts[0]) != nil, Int(parts[1]) != nil { return tr("%@ of %@", parts[0], parts[1]) }
+        return tr(band)
+    }
+
+    /// Multi-line rendering of one record, in the interface language (the
+    /// model's context and tools force English around it).
     public static func full(_ record: Record) -> String {
         let form = Catalog.form(record.form)
-        var lines = ["\(form?.title ?? record.form), \(Stamp.minute(record.at)) (id \(record.id))"]
+        var lines = ["\(form.map { tr($0.title) } ?? record.form), \(Stamp.minute(record.at)) (id \(record.id))"]
         if let score = record.score {
-            let max = form?.scoring.map { " of \(number($0.maxScore))" } ?? ""
-            lines.append("Score: \(number(score))\(max)\(record.band.map { ", \($0)" } ?? "")")
+            let scored = form?.scoring.map { tr("%@ of %@", number(score), number($0.maxScore)) } ?? number(score)
+            lines.append(tr("Score: %@", scored) + (band(record).map { ", \($0)" } ?? ""))
         }
         let keys = form.map { $0.fields.map(\.id) } ?? record.answers.keys.sorted()
         for key in keys {
             guard let answer = record.answers[key] else { continue }
             let field = form?.field(key)
-            lines.append("\(field?.label ?? key): \(value(answer, field: field))")
+            lines.append("\(field.map { tr($0.label) } ?? key): \(value(answer, field: field))")
         }
         return lines.joined(separator: "\n")
     }
@@ -164,15 +174,15 @@ public enum RecordText {
         let form = Catalog.form(record.form)
         var parts: [String] = []
         if let score = record.score {
-            parts.append("score \(number(score))\(record.band.map { " (\($0))" } ?? "")")
+            parts.append(tr("score %@", number(score)) + (band(record).map { " (\($0))" } ?? ""))
         }
         switch record.form {
         case "checkin":
             for key in ["mood", "energy", "anxiety", "sleep"] {
-                if let n = record.answers[key]?.number { parts.append("\(key) \(number(n))") }
+                if let n = record.answers[key]?.number { parts.append("\(tr(key)) \(number(n))") }
             }
             let emotions = record.answers["emotions"]?.choices ?? []
-            if !emotions.isEmpty { parts.append(emotions.joined(separator: "/")) }
+            if !emotions.isEmpty { parts.append(emotions.map { tr($0) }.joined(separator: "/")) }
             if let note = record.answers["note"]?.text, !note.isEmpty { parts.append("“\(note)”") }
         default:
             let firstText = (form?.fields ?? []).lazy.compactMap { field -> String? in

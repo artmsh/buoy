@@ -44,11 +44,11 @@ struct BuoyApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Dialog") { model.startDialog(.free) }.keyboardShortcut("n")
-                Button("Daily Check-in") { model.sheet = .form(Catalog.checkin, editing: nil) }.keyboardShortcut("d")
+                Button(tr("New Dialog")) { model.startDialog(.free) }.keyboardShortcut("n")
+                Button(tr("Daily Check-in")) { model.sheet = .form(Catalog.checkin, editing: nil) }.keyboardShortcut("d")
             }
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { model.screen = .settings }.keyboardShortcut(",")
+                Button(tr("Settings…")) { model.screen = .settings }.keyboardShortcut(",")
             }
         }
     }
@@ -77,8 +77,12 @@ struct RootView: View {
         }
         .background(Tone.paper)
         .ignoresSafeArea()
+        // `tr` reads a global, which SwiftUI cannot observe: a new identity
+        // per language rebuilds every screen when it changes.
+        .id(model.settings.language)
+        .environment(\.locale, L10n.locale)
         .sheet(item: $model.sheet) { sheet in
-            SheetView(sheet: sheet).environment(model)
+            SheetView(sheet: sheet).environment(model).environment(\.locale, L10n.locale)
         }
     }
 }
@@ -92,11 +96,11 @@ struct ScreenView: View {
         case .talk: TalkView()
         case .checkins:
             LibraryView(
-                title: "Check-ins", lead: "Short measurements, repeated. One reading says little; the line they draw over weeks says a lot.",
+                title: tr("Check-ins"), lead: tr("Short measurements, repeated. One reading says little; the line they draw over weeks says a lot."),
                 forms: [Catalog.checkin] + Catalog.scales + [Catalog.intake])
         case .practice:
             LibraryView(
-                title: "Practice", lead: "Written exercises. Doing them on paper, so to speak, is what makes them work: thoughts are slippery until they are in a sentence.",
+                title: tr("Practice"), lead: tr("Written exercises. Doing them on paper, so to speak, is what makes them work: thoughts are slippery until they are in a sentence."),
                 forms: Catalog.worksheets, showsBreathing: true)
         case .learn: LearnView()
         case .insights: InsightsView()
@@ -113,16 +117,16 @@ struct Sidebar: View {
 
     private var items: [(Screen, String, String)] {
         var items: [(Screen, String, String)] = [
-            (.today, "Today", "sun.horizon"),
-            (.talk, "Talk", "bubble.left.and.bubble.right"),
-            (.checkins, "Check-ins", "gauge.with.needle"),
-            (.practice, "Practice", "pencil.and.list.clipboard"),
-            (.learn, "Learn", "book"),
-            (.insights, "Insights", "chart.xyaxis.line"),
-            (.memory, "\(model.settings.companionName)'s notes", "note.text"),
+            (.today, tr("Today"), "sun.horizon"),
+            (.talk, tr("Talk"), "bubble.left.and.bubble.right"),
+            (.checkins, tr("Check-ins"), "gauge.with.needle"),
+            (.practice, tr("Practice"), "pencil.and.list.clipboard"),
+            (.learn, tr("Learn"), "book"),
+            (.insights, tr("Insights"), "chart.xyaxis.line"),
+            (.memory, tr("%@'s notes", "\(model.settings.companionName)"), "note.text"),
         ]
-        if model.bestiaryUnlocked { items.append((.bestiary, "Bestiary", "fish")) }
-        if model.bottlesUnlocked { items.append((.bottles, "Bottles", "envelope")) }
+        if model.bestiaryUnlocked { items.append((.bestiary, tr("Bestiary"), "fish")) }
+        if model.bottlesUnlocked { items.append((.bottles, tr("Bottles"), "envelope")) }
         return items
     }
 
@@ -135,11 +139,11 @@ struct Sidebar: View {
             }
             Spacer()
             Button { model.sheet = .crisis } label: {
-                Label("Urgent help", systemImage: "lifepreserver").font(.medium(13)).foregroundStyle(Tone.red)
+                Label(tr("Urgent help"), systemImage: "lifepreserver").font(.medium(13)).foregroundStyle(Tone.red)
                     .padding(.horizontal, 12).padding(.vertical, 6)
             }
             .buttonStyle(.plain)
-            row(.settings, "Settings", "gearshape")
+            row(.settings, tr("Settings"), "gearshape")
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 14)

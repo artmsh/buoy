@@ -163,6 +163,7 @@ public enum Insights {
         return best?.form
     }
 
+    /// Titles and details come back in the interface language.
     public static func plan(records: [Record], dialogs: [Dialog], now: Date = Date(), calendar: Calendar = .current) -> [PlanItem] {
         var items: [PlanItem] = []
         let today: (Record) -> Bool = { calendar.isDate($0.at, inSameDayAs: now) }
@@ -170,19 +171,19 @@ public enum Insights {
 
         if latest("intake", in: records) == nil {
             let f = Catalog.intake
-            items.append(PlanItem(id: "intake", title: "Introduce yourself", detail: "So your companion starts from what matters to you", minutes: f.minutes, action: .form(f.id), done: false))
+            items.append(PlanItem(id: "intake", title: tr("Introduce yourself"), detail: tr("So your companion starts from what matters to you"), minutes: f.minutes, action: .form(f.id), done: false))
         }
 
         let checkin = records.last { $0.form == "checkin" && today($0) }
         items.append(PlanItem(
-            id: "checkin", title: "Check in", detail: checkin.map { RecordText.brief($0) } ?? "Mood, energy, sleep",
+            id: "checkin", title: tr("Check in"), detail: checkin.map { RecordText.brief($0) } ?? tr("Mood, energy, sleep"),
             minutes: 1, action: .form("checkin"), done: checkin != nil))
 
         let scaleToday = Catalog.scales.first { form in records.contains { $0.form == form.id && today($0) } }
         if let scale = scaleToday ?? dueScale(records: records, now: now, calendar: calendar) {
             let done = records.last { $0.form == scale.id && today($0) }
             items.append(PlanItem(
-                id: "scale", title: "Take the \(scale.title)", detail: done.map { RecordText.brief($0) } ?? scale.subtitle,
+                id: "scale", title: tr("Take the %@", tr(scale.title)), detail: done.map { RecordText.brief($0) } ?? tr(scale.subtitle),
                 minutes: scale.minutes, action: .form(scale.id), done: done != nil))
         }
 
@@ -192,20 +193,20 @@ public enum Insights {
         let sheetToday = records.last { r in today(r) && Catalog.worksheets.contains { $0.id == r.form } }
         let shown = sheetToday.flatMap { Catalog.form($0.form) } ?? sheet
         items.append(PlanItem(
-            id: "practice", title: shown.title, detail: shown.subtitle, minutes: shown.minutes,
+            id: "practice", title: tr(shown.title), detail: tr(shown.subtitle), minutes: shown.minutes,
             action: .form(shown.id), done: sheetToday != nil))
 
         let quizToday = records.contains { $0.form == "knowledge-quiz" && today($0) }
         let lesson = Distortions.all[dayNumber % Distortions.all.count]
         items.append(PlanItem(
-            id: "learn", title: "Spot the distortion", detail: "Five thoughts. Today's creature: \(lesson.creature)",
+            id: "learn", title: tr("Spot the distortion"), detail: tr("Five thoughts. Today's creature: %@", tr(lesson.creature)),
             minutes: 2, action: .spotQuiz, done: quizToday))
 
         let hour = calendar.component(.hour, from: now)
         let kind: DialogKind = hour < 12 ? .morning : (hour >= 18 ? .evening : .free)
         let talked = dialogs.contains { calendar.isDate($0.startedAt, inSameDayAs: now) && $0.userTurns > 0 }
         items.append(PlanItem(
-            id: "talk", title: kind == .free ? "Talk it over" : kind.title, detail: kind.blurb,
+            id: "talk", title: kind == .free ? tr("Talk it over") : tr(kind.title), detail: tr(kind.blurb),
             minutes: 5, action: .dialog(kind.rawValue), done: talked))
         return items
     }

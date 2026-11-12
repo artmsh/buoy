@@ -6,7 +6,7 @@ struct TodayView: View {
 
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: model.now)
-        let part = hour < 5 ? "Still up" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
+        let part = hour < 5 ? tr("Still up") : hour < 12 ? tr("Good morning") : hour < 18 ? tr("Good afternoon") : tr("Good evening")
         return model.userName.isEmpty ? part : "\(part), \(model.userName)"
     }
 
@@ -20,7 +20,7 @@ struct TodayView: View {
                         BottleBanner(bottle: bottle)
                     }
                     VStack(alignment: .leading, spacing: 0) {
-                        Heading(text: "Passage plan for today", trailing: "\(plan.count { $0.done }) of \(plan.count) done")
+                        Heading(text: tr("Passage plan for today"), trailing: tr("%@ of %@ done", "\(plan.count { $0.done })", "\(plan.count)"))
                             .padding(.bottom, 10)
                         Rule()
                         ForEach(Array(plan.enumerated()), id: \.element.id) { index, item in
@@ -30,7 +30,7 @@ struct TodayView: View {
                     }
                     if let line = lastWords {
                         VStack(alignment: .leading, spacing: 6) {
-                            Heading(text: "Where you left off with \(model.settings.companionName)")
+                            Heading(text: tr("Where you left off with %@", "\(model.settings.companionName)"))
                             Text(rich(line)).font(.serif(15)).foregroundStyle(Tone.ink).lineSpacing(4).lineLimit(4)
                         }
                     }
@@ -94,7 +94,7 @@ struct SeaHeader: View {
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(model.streak)").font(.serif(40)).foregroundStyle(Tone.ink)
-                    Text(model.streak == 1 ? "day on the water" : "days on the water in a row")
+                    Text(plural(model.streak, "day on the water", "days on the water in a row"))
                         .font(.text(13)).foregroundStyle(Tone.soft)
                 }
             }
@@ -111,8 +111,8 @@ struct SeaHeader: View {
             .frame(width: 64, height: 96)
             .contentShape(Rectangle())
             .onTapGesture { model.tapBuoy() }
-            .help(lit ? "Lamp lit: you checked in today" : "The lamp lights when you check in")
-            .accessibilityLabel(lit ? "Buoy, lamp lit" : "Buoy, lamp dark")
+            .help(lit ? tr("Lamp lit: you checked in today") : tr("The lamp lights when you check in"))
+            .accessibilityLabel(lit ? tr("Buoy, lamp lit") : tr("Buoy, lamp dark"))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             .padding(.trailing, 110)
         }
@@ -190,9 +190,9 @@ struct PlanRow: View {
             }
             Spacer()
             if !item.done {
-                Text("\(item.minutes) min").font(.text(12)).foregroundStyle(Tone.soft)
+                Text(tr("%@ min", "\(item.minutes)")).font(.text(12)).foregroundStyle(Tone.soft)
             }
-            Button(item.done ? "Again" : "Start") { model.perform(item.action) }
+            Button(item.done ? tr("Again") : tr("Start")) { model.perform(item.action) }
                 .buttonStyle(ChartButton(prominent: !item.done && isNext))
         }
         .padding(.vertical, 11)
@@ -211,13 +211,13 @@ struct BottleBanner: View {
             HStack(spacing: 12) {
                 Text("🍾").font(.system(size: 26)).rotationEffect(.degrees(-28))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(bottle.kind == .empty ? "An empty bottle drifted in" : "A bottle washed ashore")
+                    Text(bottle.kind == .empty ? tr("An empty bottle drifted in") : tr("A bottle washed ashore"))
                         .font(.display(18)).foregroundStyle(Tone.ink)
-                    Text(bottle.kind == .empty ? "Room inside for a note to the you of next month" : "There is a note inside, in your handwriting")
+                    Text(bottle.kind == .empty ? tr("Room inside for a note to the you of next month") : tr("There is a note inside, in your handwriting"))
                         .font(.text(13)).foregroundStyle(Tone.soft)
                 }
                 Spacer()
-                Text("Open").font(.medium(13)).foregroundStyle(Tone.magenta)
+                Text(tr("Open")).font(.medium(13)).foregroundStyle(Tone.magenta)
             }
             .padding(14)
             .background(Tone.shallows.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))

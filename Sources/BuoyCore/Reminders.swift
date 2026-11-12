@@ -70,8 +70,8 @@ public enum ReminderPlanner {
 
     public static func daily(due: Date) -> ReminderSpec {
         ReminderSpec(
-            id: dailyID, title: "Buoy: today's practice",
-            notes: "Check in, one exercise, a few minutes of talk. Opening Buoy and doing any one of them counts.",
+            id: dailyID, title: tr("Buoy: today's practice"),
+            notes: tr("Check in, one exercise, a few minutes of talk. Opening Buoy and doing any one of them counts."),
             due: due, repeatsDaily: true)
     }
 
@@ -80,8 +80,8 @@ public enum ReminderPlanner {
         guard record.form == "bottle", let days = record.answers["days"]?.number else { return nil }
         let arrival = record.at.addingTimeInterval(days * 86_400)
         return ReminderSpec(
-            id: "bottle-\(record.id)", title: "Buoy: a bottle washes ashore today",
-            notes: "A note you wrote to yourself on \(Stamp.day(record.at, calendar: calendar)) is waiting on the Today screen.",
+            id: "bottle-\(record.id)", title: tr("Buoy: a bottle washes ashore today"),
+            notes: tr("A note you wrote to yourself on %@ is waiting on the Today screen.", Stamp.day(record.at, calendar: calendar)),
             due: at(hour, minute, on: arrival, calendar: calendar))
     }
 
@@ -91,7 +91,7 @@ public enum ReminderPlanner {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
         let text = closing.text.count > 700 ? String(closing.text.prefix(700)) + "…" : closing.text
         return ReminderSpec(
-            id: "experiment-\(dialog.id)", title: "Buoy: try your experiment",
+            id: "experiment-\(dialog.id)", title: tr("Buoy: try your experiment"),
             notes: text, due: at(hour, minute, on: tomorrow, calendar: calendar))
     }
 }

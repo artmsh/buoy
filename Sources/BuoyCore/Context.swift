@@ -89,6 +89,16 @@ public enum ContextBuilder {
         dialog: Dialog, dialogs: [Dialog], records: [Record], notes: [MemoryNote],
         settings: Settings, closing: Bool, now: Date = Date(), calendar: Calendar = .current
     ) -> String {
+        // The model reads English labels whatever the interface language is.
+        L10n.english {
+            build(dialog: dialog, dialogs: dialogs, records: records, notes: notes, settings: settings, closing: closing, now: now, calendar: calendar)
+        }
+    }
+
+    static func build(
+        dialog: Dialog, dialogs: [Dialog], records: [Record], notes: [MemoryNote],
+        settings: Settings, closing: Bool, now: Date, calendar: Calendar
+    ) -> String {
         let kind = DialogKind(rawValue: dialog.kind) ?? .free
         let weekday = calendar.weekdaySymbols[calendar.component(.weekday, from: now) - 1]
         var parts = ["Now: \(weekday), \(Stamp.minute(now, calendar: calendar)) (the person's local time)."]
@@ -113,6 +123,7 @@ public enum ContextBuilder {
             if settings.turnBudget - turn == 1 { brief += " The next one is the last, so start steering towards a takeaway." }
         }
         parts.append(brief)
+        if let note = Prompts.languageNote(L10n.resolve(settings.language)) { parts.append(note) }
         parts.append(memorySection(notes))
         parts.append(digest(records: records, now: now, calendar: calendar))
         parts.append(dialogList(dialogs, excluding: dialog.id))

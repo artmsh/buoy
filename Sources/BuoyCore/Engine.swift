@@ -110,13 +110,16 @@ public struct DialogEngine: Sendable {
     /// A five-question quiz tailored to the person's history.
     public func generateQuiz(count: Int = 5, now: Date = Date()) async throws -> (title: String, items: [KnowledgeItem]) {
         let records = try store.records.all()
-        let context = """
-            Write a quiz of exactly \(count) questions.
+        let lang = L10n.resolve(settings.language)
+        let context = L10n.english {
+            """
+            Write a quiz of exactly \(count) questions, in \(lang.englishName). The distortions are called, in the learner's interface: \(L10n.using(lang) { Distortions.all.map { tr($0.name) }.joined(separator: ", ") }).
 
             \(ContextBuilder.memorySection(store.memory.list()))
 
             \(ContextBuilder.digest(records: records, now: now))
             """
+        }
         let request = LLMRequest(
             instructions: Prompts.quizSystem, input: [ResponsesClient.message(role: "user", text: context)],
             tools: [Self.quizTool], toolChoice: ["type": "function", "name": "deliver_quiz"], sessionID: "quiz-" + IDs.make(now))
@@ -134,6 +137,6 @@ public struct DialogEngine: Sendable {
                 explanation: item["explanation"]?.string ?? "", topic: item["topic"]?.string ?? "")
         }
         guard !items.isEmpty else { throw LLMError.empty }
-        return (payload["title"]?.string ?? "Quiz", items)
+        return (payload["title"]?.string ?? tr("Quiz"), items)
     }
 }

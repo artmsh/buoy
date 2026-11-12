@@ -55,6 +55,11 @@ public struct ToolExecutor: Sendable {
     ]
 
     public func run(name: String, arguments: String) -> Outcome {
+        // Tool output is for the model: English labels, as in the context.
+        L10n.english { execute(name: name, arguments: arguments) }
+    }
+
+    func execute(name: String, arguments: String) -> Outcome {
         let args = JSONValue.parse(arguments) ?? .object([:])
         do {
             switch name {

@@ -13,8 +13,8 @@ enum ReminderFailure: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noAccount: "Reminders has no account to create a list in."
-        case .listExists(let name): "A Reminders list named \(name) already exists."
+        case .noAccount: tr("Reminders has no account to create a list in.")
+        case .listExists(let name): tr("A Reminders list named %@ already exists.", name)
         }
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import BuoyCore
 import SwiftUI
 
 /// Visual language borrowed from nautical charts: pale chart paper, tinted
@@ -161,16 +162,17 @@ struct Chip: View {
 }
 
 extension Date {
-    var shortDay: String { formatted(.dateTime.day().month(.abbreviated)) }
-    var longDay: String { formatted(.dateTime.weekday(.wide).day().month(.wide)) }
-    var dayAndTime: String { formatted(.dateTime.day().month(.abbreviated).hour().minute()) }
+    // Dates follow the interface language, not the Mac's.
+    var shortDay: String { formatted(.dateTime.day().month(.abbreviated).locale(L10n.locale)) }
+    var longDay: String { formatted(.dateTime.weekday(.wide).day().month(.wide).locale(L10n.locale)) }
+    var dayAndTime: String { formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(L10n.locale)) }
 
     func relativeDay(to now: Date = Date()) -> String {
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: self), to: Calendar.current.startOfDay(for: now)).day ?? 0
         switch days {
-        case 0: return "today"
-        case 1: return "yesterday"
-        default: return "\(days) days ago"
+        case 0: return tr("today")
+        case 1: return tr("yesterday")
+        default: return tr("%@ %@ ago", "\(days)", plural(days, "day", "days"))
         }
     }
 }

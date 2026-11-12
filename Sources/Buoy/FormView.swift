@@ -22,9 +22,9 @@ struct FormSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(form.title).font(.display(26)).foregroundStyle(Tone.ink)
+                        Text(tr(form.title)).font(.display(26)).foregroundStyle(Tone.ink)
                         if !form.intro.isEmpty {
-                            Text(form.intro).font(.text(14)).foregroundStyle(Tone.soft).lineSpacing(3)
+                            Text(tr(form.intro)).font(.text(14)).foregroundStyle(Tone.soft).lineSpacing(3)
                         }
                     }
                     ForEach(form.fields) { field in
@@ -36,13 +36,13 @@ struct FormSheet: View {
             }
             Rule()
             HStack {
-                Button("Cancel") { model.sheet = nil }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                Button(tr("Cancel")) { model.sheet = nil }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 Spacer()
                 if !missing.isEmpty {
-                    Text(missing.count == 1 ? "Still needed: \(missing[0].label)" : "\(missing.count) answers to go")
+                    Text(missing.count == 1 ? tr("Still needed: %@", tr(missing[0].label)) : tr("%@ answers to go", "\(missing.count)"))
                         .font(.text(12)).foregroundStyle(Tone.soft).lineLimit(1)
                 }
-                Button(editing == nil ? "Save" : "Save changes") { model.save(form, answers: answers, editing: editing) }
+                Button(editing == nil ? tr("Save") : tr("Save changes")) { model.save(form, answers: answers, editing: editing) }
                     .buttonStyle(ChartButton(prominent: true))
                     .disabled(!missing.isEmpty)
             }
@@ -65,12 +65,12 @@ struct FieldView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(field.label).font(compact ? .text(13) : .medium(14)).foregroundStyle(compact ? Tone.soft : Tone.ink)
+                Text(tr(field.label)).font(compact ? .text(13) : .medium(14)).foregroundStyle(compact ? Tone.soft : Tone.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                if field.optional, !compact { Text("optional").font(.text(12)).foregroundStyle(Tone.soft) }
+                if field.optional, !compact { Text(tr("optional")).font(.text(12)).foregroundStyle(Tone.soft) }
             }
             if !field.help.isEmpty {
-                Text(field.help).font(.text(12)).foregroundStyle(Tone.soft)
+                Text(tr(field.help)).font(.text(12)).foregroundStyle(Tone.soft)
             }
             control
         }
@@ -81,14 +81,14 @@ struct FieldView: View {
         case .scale(let options):
             Flow(spacing: 6) {
                 ForEach(options, id: \.self) { option in
-                    Chip(label: option.label, selected: value?.number == option.value) { value = .number(option.value) }
+                    Chip(label: tr(option.label), selected: value?.number == option.value) { value = .number(option.value) }
                 }
             }
         case .slider(let min, let max, let step, let low, let high):
             SliderField(value: $value, min: min, max: max, step: step, low: low, high: high)
         case .text(let multiline, let placeholder):
             let text = Binding(get: { value?.text ?? "" }, set: { value = .text($0) })
-            TextField(placeholder, text: text, axis: multiline ? .vertical : .horizontal)
+            TextField(tr(placeholder), text: text, axis: multiline ? .vertical : .horizontal)
                 .textFieldStyle(.plain)
                 .font(.text(14))
                 .foregroundStyle(Tone.ink)
@@ -111,12 +111,12 @@ struct SliderField: View {
     var body: some View {
         let number = Binding(get: { value?.number ?? (min + max) / 2 }, set: { value = .number($0) })
         HStack(spacing: 10) {
-            Text(low).font(.text(12)).foregroundStyle(Tone.soft)
+            Text(tr(low)).font(.text(12)).foregroundStyle(Tone.soft)
             Slider(value: number, in: min...max, step: step)
                 .tint(Tone.magenta)
                 .opacity(value == nil ? 0.45 : 1)
                 .frame(maxWidth: 300)
-            Text(high).font(.text(12)).foregroundStyle(Tone.soft)
+            Text(tr(high)).font(.text(12)).foregroundStyle(Tone.soft)
             // An untouched slider has no value; the dash says so.
             Text(value?.number.map(RecordTextNumber.short) ?? "–")
                 .font(.strong(15)).foregroundStyle(Tone.ink).frame(width: 38, alignment: .trailing)
@@ -136,11 +136,11 @@ struct TagsField: View {
         VStack(alignment: .leading, spacing: 8) {
             Flow(spacing: 6) {
                 ForEach(options + selected.filter { !options.contains($0) }, id: \.self) { option in
-                    Chip(label: option, selected: selected.contains(option)) { toggle(option) }
+                    Chip(label: tr(option), selected: selected.contains(option)) { toggle(option) }
                 }
             }
             if allowCustom {
-                TextField("Add your own, then press Return", text: $custom)
+                TextField(tr("Add your own, then press Return"), text: $custom)
                     .textFieldStyle(.plain).font(.text(13)).frame(maxWidth: 260)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Tone.shallows.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
@@ -171,10 +171,10 @@ struct RowsField: View {
             ForEach(rows.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("\(noun.prefix(1).uppercased() + noun.dropFirst()) \(index + 1)").font(.strong(12)).foregroundStyle(Tone.soft)
+                        Text("\(tr(noun).prefix(1).uppercased() + tr(noun).dropFirst()) \(index + 1)").font(.strong(12)).foregroundStyle(Tone.soft)
                         Spacer()
                         if rows.count > 1 {
-                            Button("Remove") { remove(index) }.buttonStyle(QuietButton())
+                            Button(tr("Remove")) { remove(index) }.buttonStyle(QuietButton())
                         }
                     }
                     ForEach(fields) { field in
@@ -185,7 +185,7 @@ struct RowsField: View {
                 .overlay(alignment: .leading) { Rectangle().fill(Tone.deeps).frame(width: 2) }
                 .background(Tone.shallows.opacity(0.18))
             }
-            Button("Add another \(noun)") { value = .rows(rows + [[:]]) }.buttonStyle(ChartButton())
+            Button(tr(["Add another", noun].joined(separator: " "))) { value = .rows(rows + [[:]]) }.buttonStyle(ChartButton())
         }
         .onAppear {
             // Read the live value: `rows` above may predate the form's state.
@@ -225,33 +225,33 @@ struct ResultSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(form?.category == .worksheet ? "Saved" : "Recorded").font(.display(26)).foregroundStyle(Tone.ink)
+            Text(form?.category == .worksheet ? tr("Saved") : tr("Recorded")).font(.display(26)).foregroundStyle(Tone.ink)
 
             if let form, let scoring = form.scoring, let score = record.score {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(RecordTextNumber.short(score)).font(.serif(48)).foregroundStyle(Tone.ink)
-                    Text("of \(RecordTextNumber.short(scoring.maxScore)), \(record.band ?? "")").font(.text(15)).foregroundStyle(Tone.soft)
+                    Text(tr("of %@, %@", RecordTextNumber.short(scoring.maxScore), tr(record.band ?? ""))).font(.text(15)).foregroundStyle(Tone.soft)
                 }
                 if let note = scoring.bands.first(where: { $0.label == record.band })?.note {
-                    Text(note).font(.text(14)).foregroundStyle(Tone.ink).lineSpacing(3)
+                    Text(tr(note)).font(.text(14)).foregroundStyle(Tone.ink).lineSpacing(3)
                 }
                 if let change = change(scoring) {
                     Text(change).font(.text(13)).foregroundStyle(Tone.soft)
                 }
-                Text("A screening score is a snapshot for tracking, not a diagnosis.").font(.text(12)).foregroundStyle(Tone.soft)
+                Text(tr("A screening score is a snapshot for tracking, not a diagnosis.")).font(.text(12)).foregroundStyle(Tone.soft)
             } else if record.form == "checkin" {
                 Text(RecordText.brief(record)).font(.text(15)).foregroundStyle(Tone.ink)
             } else if let shift = beliefShift {
-                Text("Belief in the thoughts you answered went from \(shift.0)% to \(shift.1)%.").font(.text(15)).foregroundStyle(Tone.ink)
+                Text(tr("Belief in the thoughts you answered went from %@% to %@%.", "\(shift.0)", "\(shift.1)")).font(.text(15)).foregroundStyle(Tone.ink)
             } else {
-                Text("It is on the record. The value is in having written it.").font(.text(15)).foregroundStyle(Tone.ink)
+                Text(tr("It is on the record. The value is in having written it.")).font(.text(15)).foregroundStyle(Tone.ink)
             }
 
             if record.form == "phq9", (record.answers["q9"]?.number ?? 0) > 0 {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("You marked thoughts of being better off dead or of hurting yourself. That deserves more than an app.")
+                    Text(tr("You marked thoughts of being better off dead or of hurting yourself. That deserves more than an app."))
                         .font(.medium(14)).foregroundStyle(Tone.ink)
-                    Button("Open urgent help") { model.sheet = .crisis }.buttonStyle(ChartButton(prominent: true))
+                    Button(tr("Open urgent help")) { model.sheet = .crisis }.buttonStyle(ChartButton(prominent: true))
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -261,13 +261,13 @@ struct ResultSheet: View {
             CaughtView(caught: caught)
             Spacer(minLength: 0)
             HStack {
-                Button("Done") { model.sheet = nil }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                Button(tr("Done")) { model.sheet = nil }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 Spacer()
                 if record.form != "intake" {
-                    Button("Talk it through with \(model.settings.companionName)") { model.startDialog(.debrief, seed: record.id) }
+                    Button(tr("Talk it through with %@", "\(model.settings.companionName)")) { model.startDialog(.debrief, seed: record.id) }
                         .buttonStyle(ChartButton(prominent: true))
                 } else {
-                    Button("Say hello to \(model.settings.companionName)") { model.startDialog(.free) }.buttonStyle(ChartButton(prominent: true))
+                    Button(tr("Say hello to %@", "\(model.settings.companionName)")) { model.startDialog(.free) }.buttonStyle(ChartButton(prominent: true))
                 }
             }
         }
@@ -278,11 +278,18 @@ struct ResultSheet: View {
 
     private func change(_ scoring: Scoring) -> String? {
         let earlier = model.records.filter { $0.form == record.form && $0.at < record.at }
-        guard let previous = earlier.last, let before = previous.score, let now = record.score else { return "First reading. The next one starts a trend." }
+        guard let previous = earlier.last, let before = previous.score, let now = record.score else { return tr("First reading. The next one starts a trend.") }
         let delta = now - before
-        if delta == 0 { return "Same as \(previous.at.relativeDay(to: record.at))." }
+        if delta == 0 { return tr("Same as %@.", "\(previous.at.relativeDay(to: record.at))") }
         let better = (delta > 0) == scoring.higherIsBetter
-        return "\(delta > 0 ? "Up" : "Down") \(RecordTextNumber.short(abs(delta))) from \(previous.at.relativeDay(to: record.at)), which is the \(better ? "direction you want" : "harder direction")."
+        let (by, since) = (RecordTextNumber.short(abs(delta)), previous.at.relativeDay(to: record.at))
+        // Four whole sentences, because the parts do not recombine in Ukrainian.
+        switch (delta > 0, better) {
+        case (true, true): return tr("Up %@ from %@, which is the direction you want.", by, since)
+        case (true, false): return tr("Up %@ from %@, which is the harder direction.", by, since)
+        case (false, true): return tr("Down %@ from %@, which is the direction you want.", by, since)
+        case (false, false): return tr("Down %@ from %@, which is the harder direction.", by, since)
+        }
     }
 
     private var beliefShift: (Int, Int)? {
@@ -298,14 +305,14 @@ struct CaughtView: View {
     var body: some View {
         if !caught.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(caught.count == 1 ? "New in your bestiary" : "New in your bestiary: \(caught.count) creatures")
+                Text(caught.count == 1 ? tr("New in your bestiary") : tr("New in your bestiary: %@ creatures", "\(caught.count)"))
                     .font(.strong(13)).foregroundStyle(Tone.ink)
                 ForEach(caught) { distortion in
                     HStack(spacing: 10) {
                         Text(distortion.emoji).font(.system(size: 26))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(distortion.creature).font(.display(17)).foregroundStyle(Tone.ink)
-                            Text(distortion.name).font(.text(12)).foregroundStyle(Tone.soft)
+                            Text(tr(distortion.creature)).font(.display(17)).foregroundStyle(Tone.ink)
+                            Text(tr(distortion.name)).font(.text(12)).foregroundStyle(Tone.soft)
                         }
                     }
                 }
@@ -333,21 +340,21 @@ struct RecordSheet: View {
             }
             Rule()
             HStack {
-                Button("Delete") { confirmingDelete = true }.buttonStyle(QuietButton())
-                    .confirmationDialog("Delete this result?", isPresented: $confirmingDelete) {
-                        Button("Delete", role: .destructive) {
+                Button(tr("Delete")) { confirmingDelete = true }.buttonStyle(QuietButton())
+                    .confirmationDialog(tr("Delete this result?"), isPresented: $confirmingDelete) {
+                        Button(tr("Delete"), role: .destructive) {
                             model.deleteRecord(record)
                             model.sheet = nil
                         }
                     }
                 Spacer()
                 if let form = Catalog.form(record.form), form.category == .worksheet {
-                    Button("Edit") { model.sheet = .form(form, editing: record) }.buttonStyle(ChartButton())
+                    Button(tr("Edit")) { model.sheet = .form(form, editing: record) }.buttonStyle(ChartButton())
                 }
                 if record.form != "intake" {
-                    Button("Talk it through") { model.startDialog(.debrief, seed: record.id) }.buttonStyle(ChartButton())
+                    Button(tr("Talk it through")) { model.startDialog(.debrief, seed: record.id) }.buttonStyle(ChartButton())
                 }
-                Button("Close") { model.sheet = nil }.buttonStyle(ChartButton(prominent: true)).keyboardShortcut(.cancelAction)
+                Button(tr("Close")) { model.sheet = nil }.buttonStyle(ChartButton(prominent: true)).keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 14)

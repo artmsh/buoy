@@ -10,16 +10,16 @@ public enum LLMError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .badURL(let url): "The model address is not a valid URL: \(url)"
-        case .http(let status, let body): "The model endpoint answered HTTP \(status). \(body.prefix(300))"
+        case .badURL(let url): tr("The model address is not a valid URL: %@", url)
+        case .http(let status, let body): tr("The model endpoint answered HTTP %@. %@", "\(status)", String(body.prefix(300)))
         case .busy(let seconds):
             if let seconds, seconds > 0 {
-                "The model is rate-limited right now (HTTP 429). It should be available again in about \(max(1, Int((Double(seconds) / 60).rounded(.up)))) min."
+                tr("The model is rate-limited right now (HTTP 429). It should be available again in about %@ min.", "\(max(1, Int((Double(seconds) / 60).rounded(.up))))")
             } else {
-                "The model is rate-limited right now (HTTP 429). Try again in a little while."
+                tr("The model is rate-limited right now (HTTP 429). Try again in a little while.")
             }
-        case .failed(let why): "The model could not finish: \(why)"
-        case .empty: "The model returned no text."
+        case .failed(let why): tr("The model could not finish: %@", why)
+        case .empty: tr("The model returned no text.")
         }
     }
 }

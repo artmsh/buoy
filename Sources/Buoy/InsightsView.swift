@@ -17,9 +17,9 @@ struct InsightsView: View {
 
     var body: some View {
         let records = model.records
-        Page(title: "Insights", lead: "Trends, not verdicts. Every reading behind these charts is listed under Check-ins.", width: 780) {
+        Page(title: tr("Insights"), lead: tr("Trends, not verdicts. Every reading behind these charts is listed under Check-ins."), width: 780) {
             if records.isEmpty {
-                Text("Nothing to chart yet. A week of check-ins is enough to see the first line.").font(.text(14)).foregroundStyle(Tone.soft)
+                Text(tr("Nothing to chart yet. A week of check-ins is enough to see the first line.")).font(.text(14)).foregroundStyle(Tone.soft)
             } else {
                 MoodChart(records: records, now: model.now)
                 ScaleCharts(records: records)
@@ -47,6 +47,7 @@ struct MoodChart: View {
         var id: String { "\(series)-\(date.timeIntervalSince1970)" }
     }
 
+    // Series are keyed in English and translated where they are drawn.
     private static let order = ["Mood", "Energy", "Tension"]
     private static let fields = ["Mood": "mood", "Energy": "energy", "Tension": "anxiety"]
 
@@ -62,14 +63,14 @@ struct MoodChart: View {
     var body: some View {
         let points = points
         VStack(alignment: .leading, spacing: 10) {
-            Heading(text: "Daily check-ins, last 30 days", trailing: "0 to 10")
+            Heading(text: tr("Daily check-ins, last 30 days"), trailing: tr("0 to 10"))
             if points.count { $0.series == "Mood" } < 2 {
-                Text("Two check-ins make a line. Come back tomorrow.").font(.text(13)).foregroundStyle(Tone.soft)
+                Text(tr("Two check-ins make a line. Come back tomorrow.")).font(.text(13)).foregroundStyle(Tone.soft)
             } else {
                 Chart {
                     ForEach(points) { point in
                         LineMark(x: .value("Day", point.date), y: .value("Rating", point.value))
-                            .foregroundStyle(by: .value("Measure", point.series))
+                            .foregroundStyle(by: .value("Measure", tr(point.series)))
                             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                             .interpolationMethod(.monotone)
                     }
@@ -77,10 +78,10 @@ struct MoodChart: View {
                     ForEach(Self.order, id: \.self) { series in
                         if let last = points.last(where: { $0.series == series }) {
                             PointMark(x: .value("Day", last.date), y: .value("Rating", last.value))
-                                .foregroundStyle(by: .value("Measure", series))
+                                .foregroundStyle(by: .value("Measure", tr(series)))
                                 .symbolSize(50)
                                 .annotation(position: .trailing, spacing: 6) {
-                                    Text(series).font(.text(11)).foregroundStyle(Tone.soft)
+                                    Text(tr(series)).font(.text(11)).foregroundStyle(Tone.soft)
                                 }
                         }
                     }
@@ -93,7 +94,7 @@ struct MoodChart: View {
                             }
                     }
                 }
-                .chartForegroundStyleScale(domain: Self.order, range: [Series.mood, Series.energy, Series.tension])
+                .chartForegroundStyleScale(domain: Self.order.map { tr($0) }, range: [Series.mood, Series.energy, Series.tension])
                 .chartYScale(domain: 0...10)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: [0, 5, 10]) { _ in
@@ -103,7 +104,7 @@ struct MoodChart: View {
                 }
                 .chartXAxis {
                     AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                        AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.text(11)).foregroundStyle(Tone.soft)
+                        AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(L10n.locale)).font(.text(11)).foregroundStyle(Tone.soft)
                     }
                 }
                 .chartXScale(range: .plotDimension(endPadding: 56))
@@ -123,7 +124,7 @@ struct MoodChart: View {
             Text(day.shortDay).font(.strong(11)).foregroundStyle(Tone.ink)
             ForEach(Self.order, id: \.self) { series in
                 if let point = points.first(where: { $0.series == series && $0.date == day }) {
-                    Text("\(series) \(RecordTextNumber.short(point.value))").font(.text(11)).foregroundStyle(Tone.ink)
+                    Text("\(tr(series)) \(RecordTextNumber.short(point.value))").font(.text(11)).foregroundStyle(Tone.ink)
                 }
             }
         }
@@ -140,7 +141,7 @@ struct ScaleCharts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Heading(text: "Scales")
+            Heading(text: tr("Scales"))
             HStack(alignment: .top, spacing: 24) {
                 ForEach(Catalog.scales) { form in
                     ScaleChart(form: form, scores: Insights.scores(form.id, in: records))
@@ -158,14 +159,14 @@ struct ScaleChart: View {
         let scoring = form.scoring!
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(form.title).font(.medium(13)).foregroundStyle(Tone.ink)
+                Text(tr(form.title)).font(.medium(13)).foregroundStyle(Tone.ink)
                 if let last = scores.last {
-                    Text("\(RecordTextNumber.short(last.value)) of \(RecordTextNumber.short(scoring.maxScore))").font(.text(12)).foregroundStyle(Tone.soft)
+                    Text(tr("%@ of %@", RecordTextNumber.short(last.value), RecordTextNumber.short(scoring.maxScore))).font(.text(12)).foregroundStyle(Tone.soft)
                 }
             }
-            Text(scoring.higherIsBetter ? "higher is better" : "lower is better").font(.text(11)).foregroundStyle(Tone.soft)
+            Text(scoring.higherIsBetter ? tr("higher is better") : tr("lower is better")).font(.text(11)).foregroundStyle(Tone.soft)
             if scores.isEmpty {
-                Text("Not taken yet").font(.text(12)).foregroundStyle(Tone.soft).frame(height: 130, alignment: .top)
+                Text(tr("Not taken yet")).font(.text(12)).foregroundStyle(Tone.soft).frame(height: 130, alignment: .top)
             } else {
                 Chart {
                     // Band edges as quiet reference lines.
@@ -194,13 +195,13 @@ struct ScaleChart: View {
                 }
                 .chartXAxis {
                     AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                        AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.text(10)).foregroundStyle(Tone.soft)
+                        AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(L10n.locale)).font(.text(10)).foregroundStyle(Tone.soft)
                     }
                 }
                 .chartXScale(range: .plotDimension(padding: 10))
                 .frame(height: 130)
                 if let band = scores.last.flatMap({ last in scoring.bands.first { last.value <= $0.upTo } }) {
-                    Text("Latest: \(band.label)").font(.text(12)).foregroundStyle(Tone.soft)
+                    Text(tr("Latest: %@", tr(band.label))).font(.text(12)).foregroundStyle(Tone.soft)
                 }
             }
         }
@@ -216,9 +217,9 @@ struct DistortionChart: View {
     var body: some View {
         let counts = Insights.thoughtDistortionCounts(in: records).prefix(6)
         VStack(alignment: .leading, spacing: 10) {
-            Heading(text: "Distortions you name most")
+            Heading(text: tr("Distortions you name most"))
             if counts.isEmpty {
-                Text("Tag distortions in a thought record and your usual suspects will line up here.")
+                Text(tr("Tag distortions in a thought record and your usual suspects will line up here."))
                     .font(.text(13)).foregroundStyle(Tone.soft)
             } else {
                 // Hand-laid rows: long category names need their own column.
@@ -226,7 +227,7 @@ struct DistortionChart: View {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                     ForEach(Array(counts), id: \.distortion.id) { item in
                         GridRow {
-                            Text(item.distortion.name).font(.text(13)).foregroundStyle(Tone.ink).lineLimit(1)
+                            Text(tr(item.distortion.name)).font(.text(13)).foregroundStyle(Tone.ink).lineLimit(1)
                             GeometryReader { geometry in
                                 RoundedRectangle(cornerRadius: 4)
                                     .fill(Series.mood)
@@ -236,7 +237,7 @@ struct DistortionChart: View {
                             .frame(height: 16)
                             Text("\(item.count)").font(.text(12)).foregroundStyle(Tone.soft).monospacedDigit()
                         }
-                        .help("\(item.distortion.name): named \(item.count) time\(item.count == 1 ? "" : "s")")
+                        .help(tr("%@: named %@ %@", tr(item.distortion.name), "\(item.count)", plural(item.count, "time", "times")))
                     }
                 }
             }
@@ -251,17 +252,17 @@ struct BeliefShiftView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Heading(text: "Belief in automatic thoughts")
+            Heading(text: tr("Belief in automatic thoughts"))
             if let shift = Insights.beliefShift(in: records) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(Int(shift.before))%").font(.serif(34)).foregroundStyle(Tone.soft)
                     Image(systemName: "arrow.right").foregroundStyle(Tone.soft)
                     Text("\(Int(shift.after))%").font(.serif(34)).foregroundStyle(Tone.ink)
                 }
-                Text("Average before and after writing a rational response, across \(shift.count) thought\(shift.count == 1 ? "" : "s").")
+                Text(tr("Average before and after writing a rational response, across %@ %@.", "\(shift.count)", plural(shift.count, "thought", "thoughts")))
                     .font(.text(13)).foregroundStyle(Tone.soft).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Rate your belief before and after answering a thought, and the average shift shows up here.")
+                Text(tr("Rate your belief before and after answering a thought, and the average shift shows up here."))
                     .font(.text(13)).foregroundStyle(Tone.soft).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -283,7 +284,7 @@ struct ActivityStrip: View {
         let weekStart = calendar.dateInterval(of: .weekOfYear, for: today)?.start ?? today
         let first = calendar.date(byAdding: .weekOfYear, value: -(weeks - 1), to: weekStart)!
         VStack(alignment: .leading, spacing: 10) {
-            Heading(text: "Practice days, last \(weeks) weeks", trailing: "\(days.count { $0 >= first }) days")
+            Heading(text: tr("Practice days, last %@ weeks", "\(weeks)"), trailing: "\(days.count { $0 >= first }) " + plural(days.count { $0 >= first }, "day", "days"))
             HStack(spacing: 2) {
                 ForEach(0..<weeks, id: \.self) { week in
                     VStack(spacing: 2) {
@@ -292,13 +293,13 @@ struct ActivityStrip: View {
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(day > today ? Color.clear : (days.contains(day) ? Series.mood : Tone.ink.opacity(0.08)))
                                 .frame(width: 14, height: 14)
-                                .help(day > today ? "" : "\(day.shortDay): \(days.contains(day) ? "practised" : "no practice")")
+                                .help(day > today ? "" : "\(day.shortDay): " + (days.contains(day) ? tr("practised") : tr("no practice")))
                         }
                     }
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel("\(days.count { $0 >= first }) practice days in the last \(weeks) weeks")
+            .accessibilityLabel(tr("%@ practice days in the last %@ weeks", "\(days.count { $0 >= first })", "\(weeks)"))
         }
     }
 }

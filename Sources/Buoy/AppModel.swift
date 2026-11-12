@@ -71,6 +71,7 @@ final class AppModel {
     init(store: DataStore) {
         self.store = store
         settings = store.loadSettings()
+        L10n.current = L10n.resolve(settings.language)
         reminderAccess = reminders.access()
         reload()
     }
@@ -143,6 +144,7 @@ final class AppModel {
         let day = UInt64(Calendar.current.ordinality(of: .day, in: .era, for: now) ?? 0)
         let round = UInt64(records.count { $0.form == "knowledge-quiz" })
         let items = SpotQuiz.make(seed: day &* 1000 &+ round, preferring: Insights.weakTopics(in: records))
+        // The title is stored with the result, so it stays English; it is translated when shown.
         sheet = .knowledge(title: "Spot the distortion", items: items)
     }
 
@@ -177,6 +179,7 @@ final class AppModel {
 
     func startDialog(_ kind: DialogKind, seed: String? = nil) {
         guard !busy else { return }
+        // Stored titles stay English; `Dialog.displayTitle` translates them.
         let title = kind == .free ? "Open talk" : (kind == .trial || kind == .learn ? (seed.map { "\(kind.title): \($0)" } ?? kind.title) : kind.title)
         guard let dialog = try? store.dialogs.create(kind: kind.rawValue, title: String(title.prefix(70)), seed: seed, now: now) else { return }
         sheet = nil
@@ -262,9 +265,9 @@ final class AppModel {
             activity = nil
         case .tool(let name):
             activity = switch name {
-            case "memory_write", "memory_delete": "making a note"
-            case "get_results": "looking at your results"
-            default: "rereading an earlier dialog"
+            case "memory_write", "memory_delete": tr("making a note")
+            case "get_results": tr("looking at your results")
+            default: tr("rereading an earlier dialog")
             }
         case .memory:
             notes = store.memory.list()
@@ -294,6 +297,24 @@ final class AppModel {
 
     func saveSettings() {
         try? store.saveSettings(settings)
+    }
+
+    /// `value` is "system", "en" or "uk". Buoy's own screens switch at once;
+    /// the system-drawn parts (menu bar, date picker) read the app's language
+    /// list at launch, so that is updated for the next start.
+    func setLanguage(_ value: String) {
+        settings.language = value
+        L10n.current = L10n.resolve(value)
+        saveSettings()
+        if Bundle.main.bundleIdentifier != nil {
+            if let lang = Lang(rawValue: value) {
+                UserDefaults.standard.set([lang.rawValue], forKey: "AppleLanguages")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+            }
+        }
+        // The reminder already in Reminders is reworded too.
+        syncReminders(rewrite: true)
     }
 
     // MARK: Apple Reminders

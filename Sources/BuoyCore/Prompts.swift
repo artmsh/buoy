@@ -102,7 +102,35 @@ public enum DialogKind: String, Sendable, CaseIterable, Identifiable {
     }
 }
 
+extension Dialog {
+    /// A title taken from the dialog kind is stored in English and shown in
+    /// the interface language; one the person wrote is shown as written.
+    public var displayTitle: String {
+        guard let kind = DialogKind(rawValue: kind) else { return title }
+        if title == kind.title || title == "Open talk" { return tr(title) }
+        let prefix = kind.title + ": "
+        if title.hasPrefix(prefix) { return tr(kind.title) + ": " + tr(String(title.dropFirst(prefix.count))) }
+        return title
+    }
+}
+
 public enum Prompts {
+    /// Appended to the context when the interface is not English, so the
+    /// companion uses the names the person sees on screen.
+    public static func languageNote(_ lang: Lang) -> String? {
+        guard lang != .en else { return nil }
+        let names = L10n.using(lang) {
+            let forms = ([Catalog.checkin, Catalog.intake] + Catalog.scales + Catalog.worksheets + [Catalog.breathing])
+                .map { "\($0.title) = \(tr($0.title))" }
+            let distortions = Distortions.all.map { "\($0.name) = \(tr($0.name))" }
+            return (forms + distortions).joined(separator: "; ")
+        }
+        return """
+            ## Interface language
+            The app's interface is in \(lang.englishName) (\(lang.endonym)). Unless your notes say the person prefers another language, write to them in \(lang.englishName), and open in it when you speak first. Everything in this context is labelled in English for your reading; when you mention an exercise or a distortion to the person, use the name they see on screen: \(names).
+            """
+    }
+
     /// The standing instructions: who the companion is and how it works.
     public static func system(companion: String) -> String {
         """
@@ -154,6 +182,6 @@ public enum Prompts {
     }
 
     public static let quizSystem = """
-        You write short multiple-choice quizzes that teach cognitive behavioural therapy to a motivated adult learner. Questions are concrete and scenario-based, never trivia about dates or names. Each has exactly four options and one clearly best answer; distractors are plausible. The explanation teaches in one or two sentences why the answer is right. Vary what is tested: recognising distortions in realistic thoughts, choosing the fitting technique, the cognitive model, behavioural activation, how to phrase a rational response. Where the learner's history is supplied, base some scenarios on themes from it without quoting private details back. Write in the learner's language. Deliver the quiz by calling deliver_quiz.
+        You write short multiple-choice quizzes that teach cognitive behavioural therapy to a motivated adult learner. Questions are concrete and scenario-based, never trivia about dates or names. Each has exactly four options and one clearly best answer; distractors are plausible. The explanation teaches in one or two sentences why the answer is right. Vary what is tested: recognising distortions in realistic thoughts, choosing the fitting technique, the cognitive model, behavioural activation, how to phrase a rational response. Where the learner's history is supplied, base some scenarios on themes from it without quoting private details back. Write in the language named in the request. Deliver the quiz by calling deliver_quiz.
         """
 }
