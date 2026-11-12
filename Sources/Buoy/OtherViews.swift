@@ -73,6 +73,39 @@ struct SettingsView: View {
                 field("Responses API address", text: $model.settings.baseURL)
                 field("Bearer label", text: $model.settings.bearer, hint: "the gateway's Codex door accepts any label; this is not a secret")
             }
+            group("Reminders") {
+                Toggle(isOn: Binding(get: { model.settings.remindersEnabled }, set: { model.setReminders($0) })) {
+                    Text("Daily reminder in Apple Reminders").font(.text(14)).foregroundStyle(Tone.ink)
+                }
+                .toggleStyle(.switch).tint(Tone.magenta)
+                .disabled(model.reminderAccess == .unavailable)
+                if model.settings.remindersEnabled {
+                    HStack {
+                        Text("Time of day").font(.text(14)).foregroundStyle(Tone.ink).frame(width: 180, alignment: .leading)
+                        DatePicker("", selection: reminderTime, displayedComponents: .hourAndMinute)
+                            .labelsHidden().datePickerStyle(.field).font(.medium(14)).fixedSize()
+                    }
+                }
+                switch model.reminderAccess {
+                case .denied:
+                    Text("Buoy is not allowed to use Reminders. Allow it under Privacy & Security, Reminders, then switch this on again.")
+                        .font(.text(13)).foregroundStyle(Tone.red).lineSpacing(3)
+                    Button("Open Privacy settings") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders") { NSWorkspace.shared.open(url) }
+                    }
+                    .buttonStyle(ChartButton())
+                case .unavailable:
+                    Text("Reminders work from the installed Buoy.app; this is a development binary.")
+                        .font(.text(13)).foregroundStyle(Tone.soft)
+                default:
+                    EmptyView()
+                }
+                if let error = model.reminderError {
+                    Text("Reminders did not take the change. \(error)").font(.text(13)).foregroundStyle(Tone.red).textSelection(.enabled)
+                }
+                Text("Buoy keeps one repeating reminder in a Reminders list named Buoy and moves it to tomorrow once you have practised today. A letter to yourself gets a reminder for the day it arrives, and a closed dialog offers one for what you agreed to try. \(model.settings.companionName) cannot create or read reminders.")
+                    .font(.text(13)).foregroundStyle(Tone.soft).lineSpacing(3)
+            }
             group("Urgent help text") {
                 TextEditor(text: $model.settings.crisisText)
                     .font(.text(14)).scrollContentBackground(.hidden)
@@ -89,7 +122,22 @@ struct SettingsView: View {
             }
             Text(Self.buildLabel).font(.text(12)).foregroundStyle(Tone.soft)
         }
-        .onChange(of: model.settings) { model.saveSettings() }
+        .onChange(of: model.settings) {
+            model.saveSettings()
+            model.syncReminders()
+        }
+    }
+
+    private var reminderTime: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: model.settings.reminderHour, minute: model.settings.reminderMinute, second: 0, of: model.now) ?? model.now
+            },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                model.settings.reminderHour = parts.hour ?? 20
+                model.settings.reminderMinute = parts.minute ?? 0
+            })
     }
 
     /// Which build this is; the CI install stamps both values into the bundle.

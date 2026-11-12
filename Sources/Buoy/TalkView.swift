@@ -163,6 +163,13 @@ struct ConversationView: View {
                 Text("Closed \(dialog.closedAt?.dayAndTime ?? ""). The transcript stays as it is.")
                     .font(.text(13)).foregroundStyle(Tone.soft)
                 Spacer()
+                if let due = model.experimentReminders[dialog.id] {
+                    Text("In Reminders for \(due.dayAndTime)").font(.text(13)).foregroundStyle(Tone.glass)
+                } else if model.settings.remindersEnabled, model.reminderAccess == .authorized, dialog.messages.contains(where: { $0.role == .assistant }) {
+                    Button("Remind me tomorrow") { model.remindExperiment(dialog) }
+                        .buttonStyle(ChartButton())
+                        .help("Puts the closing message in Apple Reminders for tomorrow")
+                }
                 Button("Start a new dialog") { model.openDialogID = nil }.buttonStyle(ChartButton(prominent: true))
             }
             .padding(.horizontal, 44)

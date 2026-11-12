@@ -148,6 +148,10 @@ public struct Settings: Codable, Sendable, Equatable {
     /// User turns per dialog before the companion wraps up.
     public var turnBudget = 8
     public var crisisText = Settings.defaultCrisisText
+    /// Keep a daily reminder in Apple Reminders, at this time of day.
+    public var remindersEnabled = false
+    public var reminderHour = 20
+    public var reminderMinute = 0
 
     public static let defaultCrisisText = """
         If you might act on thoughts of harming yourself, or you are in danger right now, call your local emergency number (112 in Ukraine and across the EU).
@@ -170,6 +174,9 @@ public struct Settings: Codable, Sendable, Equatable {
         companionName = try c.decodeIfPresent(String.self, forKey: .companionName) ?? d.companionName
         turnBudget = try c.decodeIfPresent(Int.self, forKey: .turnBudget) ?? d.turnBudget
         crisisText = try c.decodeIfPresent(String.self, forKey: .crisisText) ?? d.crisisText
+        remindersEnabled = try c.decodeIfPresent(Bool.self, forKey: .remindersEnabled) ?? d.remindersEnabled
+        reminderHour = try c.decodeIfPresent(Int.self, forKey: .reminderHour) ?? d.reminderHour
+        reminderMinute = try c.decodeIfPresent(Int.self, forKey: .reminderMinute) ?? d.reminderMinute
     }
 
     public var modelName: String { model.split(separator: ":").first.map(String.init) ?? model }

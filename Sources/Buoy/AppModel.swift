@@ -57,9 +57,21 @@ final class AppModel {
     var quizError: String?
     var buoyTaps = 0
 
+    // Apple Reminders. The app creates reminders; the model has no tool for it.
+    var reminders: any ReminderGateway = EventKitReminders() {
+        didSet { reminderAccess = reminders.access() }
+    }
+    var reminderAccess: ReminderAccess = .notDetermined
+    var reminderError: String?
+    /// Dialogs whose experiment got a reminder in this run, with its due time.
+    var experimentReminders: [String: Date] = [:]
+    private var reminderWork: Task<Void, Never>?
+    private var lastDailySync: String?
+
     init(store: DataStore) {
         self.store = store
         settings = store.loadSettings()
+        reminderAccess = reminders.access()
         reload()
     }
 
@@ -67,6 +79,7 @@ final class AppModel {
         dialogs = (try? store.dialogs.all()) ?? []
         records = (try? store.records.all()) ?? []
         notes = store.memory.list()
+        syncReminders()
     }
 
     // MARK: Derived
@@ -90,6 +103,7 @@ final class AppModel {
         try? store.records.save(record)
         reload()
         if form.id == "bottle" {
+            remindBottle(record)
             sheet = nil
             screen = .bottles
             return
@@ -280,5 +294,100 @@ final class AppModel {
 
     func saveSettings() {
         try? store.saveSettings(settings)
+    }
+
+    // MARK: Apple Reminders
+
+    var practicedToday: Bool {
+        Insights.activeDays(records: records, dialogs: dialogs).contains(Calendar.current.startOfDay(for: now))
+    }
+
+    /// Runs reminder changes one after another, so two of them cannot both
+    /// find "no reminder yet" and create it twice.
+    private func enqueue(_ work: @escaping @MainActor (any ReminderGateway) async throws -> Void) {
+        let previous = reminderWork
+        let gateway = reminders
+        reminderWork = Task { [weak self] in
+            await previous?.value
+            do {
+                try await work(gateway)
+            } catch {
+                self?.reminderError = error.localizedDescription
+                self?.lastDailySync = nil
+            }
+            self?.reminderAccess = gateway.access()
+        }
+    }
+
+    /// Waits until every queued reminder change has been applied.
+    func remindersSettled() async {
+        while let work = reminderWork {
+            await work.value
+            if work == reminderWork { break }
+        }
+    }
+
+    private func refreshDaily(_ gateway: any ReminderGateway, rewrite: Bool, allowed: Bool = false) async throws {
+        guard allowed || gateway.access() == .authorized else { return }
+        let (hour, minute) = (settings.reminderHour, settings.reminderMinute)
+        let existing = try await gateway.due(id: ReminderPlanner.dailyID)
+        var due = ReminderPlanner.dailyUpdate(existingDue: existing, hour: hour, minute: minute, now: now, practicedToday: practicedToday)
+        if rewrite, due == nil { due = existing }
+        if let due { try await gateway.upsert(ReminderPlanner.daily(due: due)) }
+    }
+
+    /// Keeps the daily reminder where it should be: created if missing, moved
+    /// to tomorrow once today's practice is done. `rewrite` also refreshes its
+    /// wording. Cheap to call often; it does nothing unless something changed.
+    func syncReminders(rewrite: Bool = false, recheck: Bool = false) {
+        guard settings.remindersEnabled else { return }
+        let state = "\(Stamp.day(now)) \(practicedToday) \(settings.reminderHour):\(settings.reminderMinute)"
+        if !rewrite, !recheck, state == lastDailySync { return }
+        lastDailySync = state
+        enqueue { [weak self] gateway in try await self?.refreshDaily(gateway, rewrite: rewrite) }
+    }
+
+    func setReminders(_ on: Bool) {
+        reminderError = nil
+        guard on else {
+            settings.remindersEnabled = false
+            saveSettings()
+            lastDailySync = nil
+            enqueue { gateway in
+                if gateway.access() == .authorized { try await gateway.remove(id: ReminderPlanner.dailyID) }
+            }
+            return
+        }
+        enqueue { [weak self] gateway in
+            // The answer to the question is trusted over the status, which can trail it.
+            var allowed = gateway.access() == .authorized
+            if gateway.access() == .notDetermined { allowed = await gateway.requestAccess() }
+            guard let self, allowed else { return }
+            settings.remindersEnabled = true
+            saveSettings()
+            try await refreshDaily(gateway, rewrite: true, allowed: true)
+        }
+    }
+
+    private func remindBottle(_ record: Record) {
+        guard settings.remindersEnabled,
+            let spec = ReminderPlanner.bottle(record, hour: settings.reminderHour, minute: settings.reminderMinute)
+        else { return }
+        enqueue { gateway in
+            if gateway.access() == .authorized { try await gateway.upsert(spec) }
+        }
+    }
+
+    /// The person asked to be reminded of what was agreed at the end of a dialog.
+    func remindExperiment(_ dialog: Dialog) {
+        guard settings.remindersEnabled,
+            let spec = ReminderPlanner.experiment(dialog, hour: settings.reminderHour, minute: settings.reminderMinute, now: now)
+        else { return }
+        reminderError = nil
+        enqueue { [weak self] gateway in
+            guard gateway.access() == .authorized else { return }
+            try await gateway.upsert(spec)
+            self?.experimentReminders[dialog.id] = spec.due
+        }
     }
 }

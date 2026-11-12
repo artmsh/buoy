@@ -13,6 +13,7 @@ struct BuoyApp: App {
             Shots.run(into: URL(fileURLWithPath: arguments[index + 1], isDirectory: true))
         }
         if arguments.contains("--selftest") { SelfTest.run() }
+        if arguments.contains("--selftest-reminders") { ReminderSelfTest.run() }
         if let index = arguments.firstIndex(of: "--icon"), index + 1 < arguments.count {
             IconMaker.run(to: URL(fileURLWithPath: arguments[index + 1]))
         }
@@ -26,7 +27,19 @@ struct BuoyApp: App {
             RootView()
                 .environment(model)
                 .frame(minWidth: 920, minHeight: 620)
+                // A reminder's buoy:// link lands on Today, in the window already open.
+                .onOpenURL { _ in
+                    model.sheet = nil
+                    model.screen = .today
+                }
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    // Coming back to the app: the day may have changed, or the
+                    // reminder may have been ticked off or deleted in Reminders.
+                    model.syncReminders(recheck: true)
+                }
         }
+        .handlesExternalEvents(matching: ["*"])
         .defaultSize(width: 1120, height: 760)
         .windowStyle(.hiddenTitleBar)
         .commands {

@@ -187,12 +187,150 @@ enum SelfTest {
         print("6. Archive untouched")
         let after = try store.dialogs.all()
         try check(archiveBefore.allSatisfy { old in after.contains(old) }, "earlier dialogs are byte-for-byte what they were")
+
+        // Against a stand-in for Apple Reminders; `--selftest-reminders` covers the real one.
+        print("7. Reminders")
+        let fake = FakeReminders()
+        model.reminders = fake
+        model.setReminders(true)
+        await model.remindersSettled()
+        let calendar = Calendar.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: Date())!
+        let daily = await fake.specs[ReminderPlanner.dailyID]
+        try check(model.settings.remindersEnabled && daily?.repeatsDaily == true, "switching on creates one repeating reminder")
+        try check(daily.map { calendar.isDate($0.due, inSameDayAs: tomorrow) } == true, "practice is done today, so it is due tomorrow")
+        let writes = await fake.writes
+        model.reload()
+        await model.remindersSettled()
+        try check(await fake.writes == writes, "nothing is rewritten when nothing changed")
+        model.save(Catalog.bottle, answers: ["letter": .text("Still here. Keep the small steps."), "days": .number(7)], editing: nil)
+        await model.remindersSettled()
+        let bottle = await fake.specs.values.first { $0.id.hasPrefix("bottle-") }
+        let arrival = calendar.date(byAdding: .day, value: 7, to: Date())!
+        try check(bottle.map { calendar.isDate($0.due, inSameDayAs: arrival) } == true, "a letter gets a reminder for its arrival day")
+        let closed = try requireClosed(model)
+        model.remindExperiment(closed)
+        await model.remindersSettled()
+        let experiment = await fake.specs["experiment-\(closed.id)"]
+        try check(experiment?.notes == closed.messages.last { $0.role == .assistant }?.text, "the closing message becomes tomorrow's reminder")
+        model.setReminders(false)
+        await model.remindersSettled()
+        let left = await fake.specs
+        try check(left[ReminderPlanner.dailyID] == nil && left.count == 2, "switching off removes the daily reminder only")
+    }
+
+    static func requireClosed(_ model: AppModel) throws -> Dialog {
+        guard let dialog = model.dialogs.last(where: { $0.isClosed && $0.messages.contains { $0.role == .assistant } }) else {
+            throw Failure(description: "no closed dialog")
+        }
+        return dialog
     }
 
     static func requireDialog(_ model: AppModel) throws -> Dialog {
         model.reload()
         guard let dialog = model.openDialog else { throw Failure(description: "no open dialog") }
         return dialog
+    }
+}
+
+/// Stands in for Apple Reminders in the self-test.
+actor FakeReminders: ReminderGateway {
+    var specs: [String: ReminderSpec] = [:]
+    var writes = 0
+    private var granted = false
+
+    nonisolated func access() -> ReminderAccess { .authorized }
+    func requestAccess() async -> Bool { true }
+    func upsert(_ spec: ReminderSpec) async throws {
+        specs[spec.id] = spec
+        writes += 1
+    }
+    func remove(id: String) async throws { specs[id] = nil }
+    func due(id: String) async throws -> Date? { specs[id]?.due }
+}
+
+/// `Buoy.app --selftest-reminders` checks the EventKit path against the real
+/// Reminders store, in a list of its own that it deletes afterwards. It has to
+/// run from the installed bundle (`open -W -a Buoy --args --selftest-reminders
+/// --out <file>`): permission belongs to the app, and macOS shows its dialog
+/// the first time.
+@MainActor
+enum ReminderSelfTest {
+    static var lines: [String] = []
+    static var failed = false
+
+    static func say(_ line: String) {
+        lines.append(line)
+        print(line)
+    }
+
+    static func check(_ condition: Bool, _ what: String) {
+        say(condition ? "  ok: \(what)" : "  FAIL: \(what)")
+        if !condition { failed = true }
+    }
+
+    static func finish(_ code: Int32) -> Never {
+        if let index = CommandLine.arguments.firstIndex(of: "--out"), index + 1 < CommandLine.arguments.count {
+            try? (lines.joined(separator: "\n") + "\n").write(toFile: CommandLine.arguments[index + 1], atomically: true, encoding: .utf8)
+        }
+        exit(code)
+    }
+
+    static func run() -> Never {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            let listName = "Buoy self-test"
+            let gateway = EventKitReminders(listName: listName)
+            say("access before: \(gateway.access())")
+            var allowed = gateway.access() == .authorized
+            if gateway.access() == .notDetermined {
+                say("asking for access (a system dialog is on screen)")
+                allowed = await gateway.requestAccess()
+            }
+            guard allowed else {
+                say("REMINDERS SELFTEST SKIPPED: access is \(gateway.access())")
+                finish(2)
+            }
+            do {
+                guard try await !gateway.listExists() else { throw ReminderFailure.listExists(listName) }
+                let calendar = Calendar.current
+                let first = calendar.date(bySettingHour: 20, minute: 0, second: 0, of: Date().addingTimeInterval(86_400))!
+                try await gateway.upsert(ReminderPlanner.daily(due: first))
+                var items = try await gateway.snapshot()
+                say("created: \(items)")
+                check(items.count == 1 && items[0].due == first, "one reminder, due when asked")
+                check(items.first?.repeats == true && items.first?.alarms == 1, "it repeats and has an alarm")
+                check(try await gateway.due(id: ReminderPlanner.dailyID) == first, "found again by its link")
+
+                let second = first.addingTimeInterval(86_400)
+                try await gateway.upsert(ReminderPlanner.daily(due: second))
+                items = try await gateway.snapshot()
+                check(items.count == 1 && items[0].due == second, "saving again moves it instead of adding another")
+
+                let other = ReminderSpec(id: "experiment-x", title: "Buoy: try your experiment", notes: "25 minutes with Slack closed.", due: first)
+                try await gateway.upsert(other)
+                items = try await gateway.snapshot()
+                check(items.count == 2 && items.contains { !$0.repeats && $0.notes.hasPrefix("25 minutes") }, "a one-off reminder sits beside it")
+
+                try await gateway.remove(id: ReminderPlanner.dailyID)
+                items = try await gateway.snapshot()
+                check(items.count == 1 && items[0].title == other.title, "removing takes only the one asked for")
+            } catch {
+                say("  FAIL: \(error.localizedDescription)")
+                failed = true
+            }
+            do {
+                try await gateway.deleteList()
+                check(try await !gateway.listExists(), "the test list is gone again")
+            } catch {
+                say("  FAIL: could not delete the list \(listName): \(error.localizedDescription)")
+                failed = true
+            }
+            say(failed ? "REMINDERS SELFTEST FAILED" : "REMINDERS SELFTEST PASSED")
+            finish(failed ? 1 : 0)
+        }
+        RunLoop.main.run()
+        exit(0)
     }
 }
 
