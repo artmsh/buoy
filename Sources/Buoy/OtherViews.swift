@@ -87,8 +87,17 @@ struct SettingsView: View {
                     .font(.text(13)).foregroundStyle(Tone.soft).lineSpacing(3)
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.store.root]) }.buttonStyle(ChartButton())
             }
+            Text(Self.buildLabel).font(.text(12)).foregroundStyle(Tone.soft)
         }
         .onChange(of: model.settings) { model.saveSettings() }
+    }
+
+    /// Which build this is; the CI install stamps both values into the bundle.
+    static var buildLabel: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let build = info["CFBundleVersion"] as? String ?? "development"
+        let commit = info["BuoyCommit"] as? String
+        return "Buoy build \(build)" + (commit.map { " (\($0))" } ?? "")
     }
 
     private func group(_ title: String, @ViewBuilder content: () -> some View) -> some View {

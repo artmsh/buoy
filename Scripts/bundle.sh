@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Builds a release binary and wraps it in Buoy.app (ad-hoc signed, for this Mac).
+# Builds a release binary and wraps it in Buoy.app.
+#
+# CODESIGN_IDENTITY: "-" (ad-hoc, the default) or the SHA-1 of a signing
+# identity. Scripts/install.sh passes the Mac's Apple Development identity.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -9,6 +12,13 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Buoy" "$APP/Contents/MacOS/Buoy"
 cp packaging/Info.plist "$APP/Contents/Info.plist"
+
+# Build number = commit count; the commit itself goes in BuoyCommit, which the
+# Settings screen shows so you can tell which build is installed.
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(git rev-list --count HEAD)" "$APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Add :BuoyCommit string $(git rev-parse --short HEAD)" "$APP/Contents/Info.plist"
+fi
 
 # The icon is drawn by the app itself, so it always matches the in-app buoy.
 ICONSET="$(mktemp -d)/AppIcon.iconset"
@@ -20,5 +30,5 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
-codesign --force --sign - "$APP"
+codesign --force --sign "${CODESIGN_IDENTITY:--}" "$APP"
 echo "Built $PWD/$APP"
