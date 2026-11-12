@@ -1,0 +1,69 @@
+# Buoy
+
+A personal macOS app for daily cognitive behavioural therapy practice: short check-ins and standard scales, written exercises, quizzes that teach the cognitive distortions, and short dialogs with an LLM companion that remembers what you worked on. Stage: working first version, built for one person's own use. It is a practice tool and not a substitute for professional care.
+
+![Today screen](docs/today.png)
+
+## What it does
+
+- **Today** builds a small ordered plan: check in, take whichever scale is due, do one exercise, spot five distortions, talk.
+- **Check-ins**: a 30-second daily check-in, PHQ-9, GAD-7 and WHO-5 (weekly cadence, one per day), and an intake questionnaire that tells the companion who you are.
+- **Practice**: thought record, pleasure predicting, mastery and pleasure log, cost–benefit analysis, small steps, three good things, slow breathing.
+- **Learn**: a field guide to the ten distortions, a five-question "spot the distortion" round that leans towards the ones you miss, and quizzes the companion writes from your history.
+- **Talk**: dialogs of about eight exchanges in several modes (open talk, morning launch, evening review, guided thought record, double standard, downward arrow, behavioural experiment, micro-lesson, debrief of a result).
+- **Insights**: mood, energy and tension over 30 days, scale trends, the distortions you name most, belief before and after answering thoughts, practice days.
+
+![A dialog](docs/conversation.png)
+
+## How the companion is wired
+
+The model is `gpt-6.1-sol` with `reasoning.effort = high`, called directly from the app over the OpenAI Responses API at `https://llm-gateway.example/codex/v1` (stateless: `store: false`, full history each call). There is no backend process; the app is the only thing running.
+
+Everything lives as plain files under `~/Library/Application Support/Buoy` (override with `BUOY_HOME`):
+
+| Path | Written by | Model access |
+|---|---|---|
+| `dialogs/*.json` | the app, append-only | read (`list_dialogs`, `read_dialog`, `search_dialogs`) |
+| `records/*.json` | the app (quiz and worksheet results) | read (`get_results`) |
+| `memory/*.md` | the model (`memory_write`, `memory_delete`) | read and write |
+| `memory-log.jsonl` | the app, one line per memory change | none |
+| `settings.json` | the app | none |
+
+The model's tools are handed read-only protocols for dialogs and records (`ToolExecutor` in `Sources/BuoyCore/Tools.swift`), so no tool call can reach a transcript or a result; `toolsCannotAlterDialogsOrRecords` in the tests checks this with hostile arguments. Every memory change is shown under the message that made it and listed on the notes screen, where you can delete any note.
+
+Each turn the model receives its standing instructions (`Prompts.system`), then one context message built by `ContextBuilder`: the date, the brief for this kind of dialog, all memory notes, a digest of results, and the titles of recent dialogs.
+
+Dialog text goes to the model address when you talk. If that address is a router that logs request bodies, the transcripts are in its logs too.
+
+## Build and run
+
+Requires macOS 15 or later and a Swift 6 toolchain. No package dependencies.
+
+```sh
+swift test                      # unit tests (Swift Testing)
+./Scripts/bundle.sh             # release build -> Buoy.app (ad-hoc signed)
+open Buoy.app
+```
+
+Checks that go beyond unit tests:
+
+```sh
+.build/debug/Buoy --shots /tmp/buoy-shots     # render every screen to PNG from demo data, light and dark
+.build/debug/Buoy --selftest                  # drive the app model against the real model endpoint
+.build/debug/Buoy --selftest --offline        # the same steps with canned replies
+BUOY_HOME=/tmp/buoy-scratch .build/debug/buoy-cli seed
+BUOY_HOME=/tmp/buoy-scratch .build/debug/buoy-cli talk free "a first message"
+```
+
+`--shots` and `--selftest` use a throwaway data directory and never touch the real one.
+
+## Layout
+
+- `Sources/BuoyCore`: models, disk store, form catalog and scoring, distortions and quiz bank, plan/streak/insight calculations, prompts, context builder, tools, Responses client, dialog engine. No UI imports.
+- `Sources/Buoy`: the SwiftUI app.
+- `Sources/buoy-cli`: headless driver for live checks.
+- `Tests/BuoyCoreTests`: scoring bands, store invariants, plan and streak logic, the tool loop against a scripted transport.
+
+## Sources and licences of the instruments
+
+PHQ-9 and GAD-7 (Spitzer, Kroenke, Williams and colleagues) are free to reproduce without permission. WHO-5 is free to use. The Burns Depression Checklist from "Feeling Good" is copyrighted and is deliberately not included; the descriptions of the distortions and the quiz items here are original wording.
