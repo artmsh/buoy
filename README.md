@@ -59,7 +59,7 @@ swift test                      # unit tests (Swift Testing)
 ./Scripts/install.sh            # the same, signed with this Mac's Apple Development identity, into /Applications
 ```
 
-Pushing to `main` runs `.forgejo/workflows/ci.yml` on the Mac runner: tests, the offline self-test, then `Scripts/install.sh`, which replaces `/Applications/Buoy.app` (and restarts it if it was open). Other branches stop after the tests. Settings shows the installed build number and commit.
+There is no CI. `Scripts/install.sh` replaces `/Applications/Buoy.app` (and restarts it if it was open); Settings shows the installed build number and commit.
 
 Checks that go beyond unit tests:
 
@@ -86,3 +86,7 @@ BUOY_HOME=/tmp/buoy-scratch .build/debug/buoy-cli talk free "a first message"
 ## Sources and licences of the instruments
 
 PHQ-9 and GAD-7 (Spitzer, Kroenke, Williams and colleagues) are free to reproduce without permission. WHO-5 is free to use. The Ukrainian PHQ-9 and GAD-7 use the wording of the official Ukrainian versions; the Ukrainian WHO-5 uses the official item wording, with the answer for 4 given as «Більшість часу» because the published sheet labels both 4 and 3 as "more than half of the time". The Burns Depression Checklist from "Feeling Good" is copyrighted and is deliberately not included; the descriptions of the distortions and the quiz items here are original wording.
+
+## License
+
+Apache-2.0, see [LICENSE](LICENSE). The instrument wordings above keep their own terms.
